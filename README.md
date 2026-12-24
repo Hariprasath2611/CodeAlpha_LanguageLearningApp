@@ -2,7 +2,7 @@
 
 Project 4 of the **CodeAlpha App Development Internship** — an offline-first mobile language learning application built with **React Native**, **Expo (SDK 58)**, **TypeScript (strict mode)**, **React Navigation**, and **Expo SQLite**.
 
-This repository completes **Phase 1 (Days 16–20)** of the 36-day development roadmap.
+This repository completes **Phase 1 (Days 16–20)** and **Day 21 QA & Release Readiness** of the 36-day development roadmap.
 
 ---
 
@@ -96,6 +96,7 @@ Screenshots are not captured yet because no live Android emulator or device sess
 
 ## Current Implementation Status
 
-- **Completed (Days 16–20)**: Core foundation, SQLite v1–v6 migrations, language selection, course management/discovery, lesson management/flow/progress, vocabulary management/search/random decks, interactive flashcards with persistent review progress, settings with live theming/text scaling, accessibility audit, reliability fixes, and full automated test suite.
-- **Pending manual verification**: Visual and screen-reader testing (TalkBack/VoiceOver) on a physical device or booted Android emulator, and browser verification.
-- **Not yet implemented (scheduled for future days)**: Quiz repository/service/UI (`quizzes` and `quiz_questions` schema tables are already provisioned), scheduled local notification delivery for reminders, and sound effect playback assets.
+- **Completed (Days 16–21)**: Core foundation, SQLite v1–v6 migrations, language selection, course management/discovery, lesson management/flow/progress, vocabulary management/search/random decks, interactive flashcards with persistent review progress, settings with live theming/text scaling, accessibility audit, Day 21 QA stabilization fixes, and automated regression coverage (**16/16 suites, 99/99 tests**, 0 TS errors, 0 ESLint errors/warnings, Android Hermes bundle export verified).
+- **QA Report**: See [docs/DAY21_QA_REPORT.md](docs/DAY21_QA_REPORT.md) for the full audit scope, verified defects, fixes, test results, and release-readiness status.
+- **Pending manual verification**: Visual and screen-reader testing (TalkBack/VoiceOver) on a physical device or booted Android emulator, and live browser verification.
+- **Not yet implemented (scheduled for future days)**: Quiz repository/service/UI (`quizzes` and `quiz_questions` schema tables are already provisioned), scheduled local notification delivery for reminders, sound effect playback assets, and hosted privacy policy URL.

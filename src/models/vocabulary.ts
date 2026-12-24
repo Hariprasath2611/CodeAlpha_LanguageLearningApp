@@ -37,3 +37,23 @@ export interface CreateVocabularyInput {
   readonly exampleTranslation?: Nullable<string>;
   readonly difficultyScore?: number;
 }
+
+export interface UpdateVocabularyInput {
+  readonly languageId?: string;
+  readonly lessonId?: Nullable<string>;
+  readonly term?: string;
+  readonly translation?: string;
+  readonly pronunciation?: Nullable<string>;
+  readonly partOfSpeech?: Nullable<PartOfSpeech>;
+  readonly exampleSentence?: Nullable<string>;
+  readonly exampleTranslation?: Nullable<string>;
+  readonly difficultyScore?: number;
+}
+
+export interface VocabularyFilterOptions {
+  readonly languageId?: string;
+  readonly lessonId?: string;
+  readonly partOfSpeech?: PartOfSpeech;
+  readonly maxDifficulty?: number;
+  readonly searchQuery?: string;
+}

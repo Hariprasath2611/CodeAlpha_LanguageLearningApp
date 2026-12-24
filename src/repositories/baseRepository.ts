@@ -2,6 +2,7 @@ import type {
   DifficultyLevel,
   LanguageDirection,
   LessonType,
+  PartOfSpeech,
   ThemePreference,
 } from '../models';
 import { ValidationError } from '../utils';
@@ -19,6 +20,20 @@ const VALID_LESSON_TYPES: readonly LessonType[] = [
   'reading',
   'listening',
   'conversation',
+];
+
+const VALID_PARTS_OF_SPEECH: readonly PartOfSpeech[] = [
+  'noun',
+  'verb',
+  'adjective',
+  'adverb',
+  'phrase',
+  'pronoun',
+  'preposition',
+  'conjunction',
+  'interjection',
+  'number',
+  'other',
 ];
 
 export function toBoolean(value: number | boolean): boolean {
@@ -57,6 +72,37 @@ export function buildLessonId(courseId: string, title: string): string {
     .slice(0, 32);
   const safeCourse = courseId.replace(/^course-/, '').slice(0, 20);
   return `lesson-${safeCourse}-${slug || 'untitled'}`;
+}
+
+export function buildVocabularyId(languageId: string, term: string): string {
+  const slug = term
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32);
+  const safeLang = languageId.replace(/^lang-/, '').slice(0, 12);
+  return `vocab-${safeLang}-${slug || 'entry'}`;
+}
+
+export function assertPartOfSpeech(value: unknown): PartOfSpeech {
+  if (typeof value === 'string' && VALID_PARTS_OF_SPEECH.includes(value as PartOfSpeech)) {
+    return value as PartOfSpeech;
+  }
+  throw new ValidationError(
+    `Invalid part of speech "${String(value)}". Expected one of: ${VALID_PARTS_OF_SPEECH.join(', ')}.`,
+    { fieldName: 'partOfSpeech', value },
+  );
+}
+
+export function assertDifficultyScore(value: unknown): number {
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5) {
+    return value;
+  }
+  throw new ValidationError('difficultyScore must be an integer between 1 and 5.', {
+    fieldName: 'difficultyScore',
+    value,
+  });
 }
 
 export function assertLessonType(value: unknown): LessonType {

@@ -209,3 +209,11 @@ CREATE INDEX IF NOT EXISTS idx_lessons_course_number
 CREATE UNIQUE INDEX IF NOT EXISTS idx_lessons_course_title_unique
   ON ${DATABASE_TABLES.lessons} (course_id, title COLLATE NOCASE);
 `;
+
+export const MIGRATE_V4_VOCABULARY_SQL = `
+CREATE UNIQUE INDEX IF NOT EXISTS idx_vocabulary_language_term_unique
+  ON ${DATABASE_TABLES.vocabulary} (language_id, term COLLATE NOCASE);
+
+CREATE INDEX IF NOT EXISTS idx_vocabulary_pos_difficulty
+  ON ${DATABASE_TABLES.vocabulary} (language_id, part_of_speech, difficulty_score);
+`;

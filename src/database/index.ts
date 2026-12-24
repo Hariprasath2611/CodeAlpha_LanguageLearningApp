@@ -23,6 +23,7 @@ export {
   CREATE_V1_TABLES_SQL,
   MIGRATE_V2_COURSES_SQL,
   MIGRATE_V3_LESSONS_SQL,
+  MIGRATE_V4_VOCABULARY_SQL,
 } from './schema';
 export {
   seedDefaultData,

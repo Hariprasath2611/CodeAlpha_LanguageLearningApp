@@ -1,11 +1,14 @@
 export {
   assertDifficultyLevel,
+  assertDifficultyScore,
   assertLanguageDirection,
   assertLessonType,
+  assertPartOfSpeech,
   assertThemePreference,
   buildCourseId,
   buildLanguageId,
   buildLessonId,
+  buildVocabularyId,
   escapeLikePattern,
   nowIso,
   toBoolean,
@@ -24,3 +27,4 @@ export { SqliteLanguageRepository } from './languageRepository';
 export { SqliteLearningProgressRepository } from './learningProgressRepository';
 export { SqliteLessonRepository } from './lessonRepository';
 export { SqliteUserSettingsRepository } from './userSettingsRepository';
+export { SqliteVocabularyRepository } from './vocabularyRepository';

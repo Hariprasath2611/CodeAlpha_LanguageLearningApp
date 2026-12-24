@@ -15,9 +15,11 @@ import type {
   UpdateLanguageInput,
   UpdateLessonInput,
   UpdateUserSettingsInput,
+  UpdateVocabularyInput,
   UpsertLearningProgressInput,
   UserSettings,
   Vocabulary,
+  VocabularyFilterOptions,
 } from '../models';
 
 export interface LanguageRepository {
@@ -75,11 +77,22 @@ export interface LessonRepository {
 }
 
 export interface VocabularyRepository {
-  getByLanguageId(languageId: string): Promise<Vocabulary[]>;
-  getByLessonId(lessonId: string): Promise<Vocabulary[]>;
-  getById(id: string): Promise<Vocabulary | null>;
-  create(input: CreateVocabularyInput): Promise<Vocabulary>;
-  delete(id: string): Promise<boolean>;
+  createVocabulary(input: CreateVocabularyInput): Promise<Vocabulary>;
+  getVocabularyById(id: string): Promise<Vocabulary | null>;
+  getVocabularyByLanguage(
+    languageId: string,
+    options?: Omit<VocabularyFilterOptions, 'languageId'>,
+  ): Promise<Vocabulary[]>;
+  getVocabularyByLesson(lessonId: string): Promise<Vocabulary[]>;
+  getAllVocabulary(options?: VocabularyFilterOptions): Promise<Vocabulary[]>;
+  updateVocabulary(id: string, input: UpdateVocabularyInput): Promise<Vocabulary>;
+  deleteVocabulary(id: string): Promise<boolean>;
+  searchVocabulary(
+    query: string,
+    options?: Omit<VocabularyFilterOptions, 'searchQuery'>,
+  ): Promise<Vocabulary[]>;
+  getVocabularyCount(options?: VocabularyFilterOptions): Promise<number>;
+  vocabularyExists(id: string): Promise<boolean>;
 }
 
 export interface LearningProgressRepository {

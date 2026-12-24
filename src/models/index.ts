@@ -34,4 +34,10 @@ export type {
   QuizQuestionType,
 } from './quiz';
 export type { ThemePreference, UpdateUserSettingsInput, UserSettings } from './userSettings';
-export type { CreateVocabularyInput, PartOfSpeech, Vocabulary } from './vocabulary';
+export type {
+  CreateVocabularyInput,
+  PartOfSpeech,
+  UpdateVocabularyInput,
+  Vocabulary,
+  VocabularyFilterOptions,
+} from './vocabulary';

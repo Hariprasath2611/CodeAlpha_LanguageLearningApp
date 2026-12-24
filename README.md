@@ -17,8 +17,13 @@ Project 4 of the **CodeAlpha App Development Internship** — a production-orien
 - Migration v3 (`add_lesson_metadata_and_indexes`): `lessons.lesson_number`, `difficulty_level`, `is_published`, ordering index, and case-insensitive unique `(course_id, title)` constraint
 - `SqliteLessonRepository` (11 operations including `getNextLesson`, `getPreviousLesson`, `getLessonCount`, and transactional `reorderLessons`) and `DefaultLessonService`
 - 21 structured development sample lessons linked to starter courses (`includeSampleData` opt-out supported)
-- `SqliteLearningProgressRepository` and `DefaultLearningProgressService` reusing the existing `learning_progress` table (`not_started` → `in_progress` → `completed`, timestamps, course summary, and resume-from-last-completed logic)
-- Complete navigation flow: `Home` → `CourseDiscovery` → `CourseDetails` → `LessonList` → `LessonDetails` (Previous/Next + Mark as Completed + Resume Learning)
+- `SqliteLearningProgressRepository` and `DefaultLearningProgressService` reusing `learning_progress` (`not_started` → `in_progress` → `completed`, timestamps, course summary, and resume-from-last-completed logic)
+
+## Day 19 — Vocabulary Management & Flashcard Practice
+- Migration v4 (`add_vocabulary_indexes`): case-insensitive unique `(language_id, term)` constraint and `(language_id, part_of_speech, difficulty_score)` index
+- `SqliteVocabularyRepository` (10 operations) and `DefaultVocabularyService` with language/lesson/part-of-speech/difficulty filtering, wildcard-escaped search, and FK relationship validation
+- 36 sample vocabulary entries across all 6 starter languages linked to lessons (with pronunciation, part of speech, example sentences, and difficulty scores)
+- `VocabularyListScreen`, `VocabularyCard`, `VocabularyFilterBar`, `useVocabulary`, and interactive `FlashcardPracticeScreen` (flip/reveal, Know It / Practice Again tracking, session summary, and review-missed-cards loop) integrated into `HomeScreen`, `LessonDetailsScreen`, and React Navigation
 
 ## Scripts
 
@@ -30,4 +35,3 @@ npm run typecheck  # TypeScript strict type checking
 npm run lint       # ESLint verification
 npm test           # Run automated Jest test suite
 ```
-

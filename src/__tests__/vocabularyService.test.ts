@@ -169,6 +169,18 @@ describe('DefaultVocabularyService and sample vocabulary data', () => {
     }
   });
 
+  it('supports listing vocabulary by course and selecting random practice items', async () => {
+    const courseVocab = await vocabularyService.listVocabularyForCourse('course-es-foundations');
+    expect(courseVocab.length).toBeGreaterThanOrEqual(4);
+    expect(courseVocab.every((item) => item.languageId === 'lang-es')).toBe(true);
+
+    const randomSample = await vocabularyService.getRandomVocabulary(3, {
+      courseId: 'course-es-foundations',
+    });
+    expect(randomSample).toHaveLength(3);
+    expect(new Set(randomSample.map((item) => item.id)).size).toBe(3);
+  });
+
   it('throws NotImplementedError when no repository is wired', async () => {
     const unwired = new DefaultVocabularyService();
     await expect(unwired.listAllVocabulary()).rejects.toBeInstanceOf(NotImplementedError);

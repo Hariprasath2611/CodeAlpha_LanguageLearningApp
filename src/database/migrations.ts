@@ -8,6 +8,7 @@ import {
   MIGRATE_V2_COURSES_SQL,
   MIGRATE_V3_LESSONS_SQL,
   MIGRATE_V4_VOCABULARY_SQL,
+  MIGRATE_V5_VOCABULARY_PROGRESS_SQL,
 } from './schema';
 import type { DatabaseClient, DatabaseMigration, MigrationRecord } from './types';
 
@@ -45,6 +46,13 @@ export const MIGRATIONS: readonly DatabaseMigration[] = [
     name: 'add_vocabulary_indexes',
     async up(db: DatabaseClient): Promise<void> {
       await db.execAsync(MIGRATE_V4_VOCABULARY_SQL);
+    },
+  },
+  {
+    version: 5,
+    name: 'add_vocabulary_progress',
+    async up(db: DatabaseClient): Promise<void> {
+      await db.execAsync(MIGRATE_V5_VOCABULARY_PROGRESS_SQL);
     },
   },
 ];

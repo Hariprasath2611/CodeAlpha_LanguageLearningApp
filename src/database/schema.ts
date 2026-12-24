@@ -217,3 +217,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_vocabulary_language_term_unique
 CREATE INDEX IF NOT EXISTS idx_vocabulary_pos_difficulty
   ON ${DATABASE_TABLES.vocabulary} (language_id, part_of_speech, difficulty_score);
 `;
+
+export const MIGRATE_V5_VOCABULARY_PROGRESS_SQL = `
+CREATE TABLE IF NOT EXISTS ${DATABASE_TABLES.vocabularyProgress} (
+  vocabulary_id TEXT PRIMARY KEY NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('known', 'practice_again')),
+  review_count INTEGER NOT NULL DEFAULT 0 CHECK (review_count >= 0),
+  last_reviewed_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (vocabulary_id) REFERENCES ${DATABASE_TABLES.vocabulary}(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_vocabulary_progress_status
+  ON ${DATABASE_TABLES.vocabularyProgress} (status, last_reviewed_at);
+`;

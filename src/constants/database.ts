@@ -1,6 +1,6 @@
 export const DATABASE_CONFIG = {
   name: 'codealpha_language_learning.db',
-  schemaVersion: 4,
+  schemaVersion: 5,
   settingsRowId: 1,
 } as const;
 
@@ -10,6 +10,7 @@ export const DATABASE_TABLES = {
   courses: 'courses',
   lessons: 'lessons',
   vocabulary: 'vocabulary',
+  vocabularyProgress: 'vocabulary_progress',
   quizzes: 'quizzes',
   quizQuestions: 'quiz_questions',
   learningProgress: 'learning_progress',
@@ -22,6 +23,7 @@ export const REQUIRED_DATABASE_TABLES: readonly string[] = [
   DATABASE_TABLES.courses,
   DATABASE_TABLES.lessons,
   DATABASE_TABLES.vocabulary,
+  DATABASE_TABLES.vocabularyProgress,
   DATABASE_TABLES.quizzes,
   DATABASE_TABLES.quizQuestions,
   DATABASE_TABLES.learningProgress,

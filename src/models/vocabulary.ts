@@ -1,4 +1,4 @@
-import type { Identifiable, Nullable, Timestamped } from '../types';
+import type { Identifiable, IsoDateString, Nullable, Timestamped } from '../types';
 
 export type PartOfSpeech =
   | 'noun'
@@ -52,8 +52,33 @@ export interface UpdateVocabularyInput {
 
 export interface VocabularyFilterOptions {
   readonly languageId?: string;
+  readonly courseId?: string;
   readonly lessonId?: string;
   readonly partOfSpeech?: PartOfSpeech;
   readonly maxDifficulty?: number;
   readonly searchQuery?: string;
+}
+
+export type VocabularyProgressStatus = 'known' | 'practice_again';
+
+export interface VocabularyProgress extends Timestamped {
+  readonly vocabularyId: string;
+  readonly status: VocabularyProgressStatus;
+  readonly reviewCount: number;
+  readonly lastReviewedAt: IsoDateString;
+}
+
+export interface RecordVocabularyReviewInput {
+  readonly vocabularyId: string;
+  readonly status: VocabularyProgressStatus;
+  readonly reviewedAt?: IsoDateString;
+}
+
+export interface VocabularyProgressSummary {
+  readonly totalVocabulary: number;
+  readonly reviewedCount: number;
+  readonly knownCount: number;
+  readonly practiceAgainCount: number;
+  readonly unreviewedCount: number;
+  readonly totalReviews: number;
 }

@@ -34,24 +34,25 @@ describe('SQLite Database Architecture', () => {
     const { health } = await initializeDatabase({ client: db });
 
     expect(health.initialized).toBe(true);
-    expect(health.schemaVersion).toBe(4);
-    expect(health.targetSchemaVersion).toBe(4);
+    expect(health.schemaVersion).toBe(5);
+    expect(health.targetSchemaVersion).toBe(5);
     expect(health.foreignKeysEnabled).toBe(true);
     expect(health.integrityOk).toBe(true);
     expect(health.missingTables).toEqual([]);
     for (const table of REQUIRED_DATABASE_TABLES) {
       expect(health.tables).toContain(table);
     }
-    expect(health.appliedMigrations).toHaveLength(4);
+    expect(health.appliedMigrations).toHaveLength(5);
     expect(health.appliedMigrations.map((m) => m.name)).toEqual([
       'initial_learning_schema',
       'add_course_active_status_and_indexes',
       'add_lesson_metadata_and_indexes',
       'add_vocabulary_indexes',
+      'add_vocabulary_progress',
     ]);
   });
 
-  it('creates expected indexes including v2 course, v3 lesson, and v4 vocabulary indexes', async () => {
+  it('creates expected indexes including v2 course, v3 lesson, v4 vocabulary, and v5 progress indexes', async () => {
     await initializeDatabase({ client: db });
 
     const rows = await db.getAllAsync<{ name: string }>(
@@ -72,6 +73,7 @@ describe('SQLite Database Architecture', () => {
         'idx_vocabulary_term',
         'idx_vocabulary_language_term_unique',
         'idx_vocabulary_pos_difficulty',
+        'idx_vocabulary_progress_status',
         'idx_quizzes_course_lesson',
         'idx_quiz_questions_quiz_sort',
         'idx_learning_progress_language_status',
@@ -111,7 +113,7 @@ describe('SQLite Database Architecture', () => {
     expect(settingsCount?.count).toBe(1);
   });
 
-  it('migrates an existing v1 database with course, lesson, and vocabulary rows to v4 without data loss', async () => {
+  it('migrates an existing v1 database with course, lesson, and vocabulary rows to v5 without data loss', async () => {
     const v1Only = MIGRATIONS.filter((migration) => migration.version === 1);
     await db.execAsync('PRAGMA foreign_keys = ON;');
     await runMigrations(db, v1Only);
@@ -170,8 +172,8 @@ describe('SQLite Database Architecture', () => {
 
     const result = await runMigrations(db, MIGRATIONS);
     expect(result.previousVersion).toBe(1);
-    expect(result.currentVersion).toBe(4);
-    expect(result.appliedCount).toBe(3);
+    expect(result.currentVersion).toBe(5);
+    expect(result.appliedCount).toBe(4);
 
     const migratedCourse = await db.getFirstAsync<{
       id: string;
@@ -211,6 +213,50 @@ describe('SQLite Database Architecture', () => {
       term: 'Hola',
       translation: 'Hello',
     });
+
+    const vpTable = await db.getFirstAsync<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'vocabulary_progress';",
+    );
+    expect(vpTable?.name).toBe('vocabulary_progress');
+  });
+
+  it('upgrades a v4 database to v5 preserving all existing vocabulary rows', async () => {
+    const throughV4 = MIGRATIONS.filter((migration) => migration.version <= 4);
+    await db.execAsync('PRAGMA foreign_keys = ON;');
+    await runMigrations(db, throughV4);
+
+    const now = new Date().toISOString();
+    await db.runAsync(
+      `INSERT INTO languages (id, code, name, native_name, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?);`,
+      'lang-es',
+      'es',
+      'Spanish',
+      'Español',
+      now,
+      now,
+    );
+    await db.runAsync(
+      `INSERT INTO vocabulary (id, language_id, term, translation, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?);`,
+      'vocab-v4',
+      'lang-es',
+      'Gracias',
+      'Thank you',
+      now,
+      now,
+    );
+
+    const result = await runMigrations(db, MIGRATIONS);
+    expect(result.previousVersion).toBe(4);
+    expect(result.currentVersion).toBe(5);
+    expect(result.appliedCount).toBe(1);
+
+    const row = await db.getFirstAsync<{ id: string; term: string }>(
+      'SELECT id, term FROM vocabulary WHERE id = ?;',
+      'vocab-v4',
+    );
+    expect(row).toEqual({ id: 'vocab-v4', term: 'Gracias' });
   });
 
   it('applies forward migrations in order and records version history', async () => {
@@ -219,7 +265,7 @@ describe('SQLite Database Architecture', () => {
     const customMigrations: readonly DatabaseMigration[] = [
       ...MIGRATIONS,
       {
-        version: 5,
+        version: 6,
         name: 'add_language_region_note',
         async up(client) {
           await client.execAsync('ALTER TABLE languages ADD COLUMN region_note TEXT;');
@@ -228,13 +274,13 @@ describe('SQLite Database Architecture', () => {
     ];
 
     const summary = await runMigrations(db, customMigrations);
-    expect(summary.previousVersion).toBe(4);
-    expect(summary.currentVersion).toBe(5);
+    expect(summary.previousVersion).toBe(5);
+    expect(summary.currentVersion).toBe(6);
     expect(summary.appliedCount).toBe(1);
 
     const applied = await getAppliedMigrations(db);
-    expect(applied.map((item) => item.version)).toEqual([1, 2, 3, 4, 5]);
-    expect(await getCurrentSchemaVersion(db)).toBe(5);
+    expect(applied.map((item) => item.version)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(await getCurrentSchemaVersion(db)).toBe(6);
   });
 
   it('rolls back a failing migration cleanly without advancing schema version', async () => {
@@ -243,7 +289,7 @@ describe('SQLite Database Architecture', () => {
     const brokenMigrations: readonly DatabaseMigration[] = [
       ...MIGRATIONS,
       {
-        version: 5,
+        version: 6,
         name: 'broken_migration',
         async up(client) {
           await client.execAsync('CREATE TABLE temp_should_rollback (id TEXT PRIMARY KEY);');
@@ -256,7 +302,7 @@ describe('SQLite Database Architecture', () => {
       code: 'MIGRATION_ERROR',
     });
 
-    expect(await getCurrentSchemaVersion(db)).toBe(4);
+    expect(await getCurrentSchemaVersion(db)).toBe(5);
     const table = await db.getFirstAsync<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'temp_should_rollback';",
     );

@@ -11,6 +11,7 @@ import {
   ConflictError,
   NotFoundError,
   assertNonEmptyString,
+  assertNonNegativeInteger,
   assertValidId,
   classifySqliteError,
   normalizeString,
@@ -40,9 +41,9 @@ interface VocabularyRow {
 }
 
 const VOCABULARY_COLUMNS = `
-  id, language_id, lesson_id, term, translation, pronunciation,
-  part_of_speech, example_sentence, example_translation,
-  difficulty_score, created_at, updated_at
+  v.id, v.language_id, v.lesson_id, v.term, v.translation, v.pronunciation,
+  v.part_of_speech, v.example_sentence, v.example_translation,
+  v.difficulty_score, v.created_at, v.updated_at
 `;
 
 function mapVocabularyRow(row: VocabularyRow): Vocabulary {
@@ -62,30 +63,38 @@ function mapVocabularyRow(row: VocabularyRow): Vocabulary {
   };
 }
 
-function buildFilterClauses(options: VocabularyFilterOptions): {
+function buildFilterQueryParts(options: VocabularyFilterOptions): {
+  joinClause: string;
   whereClause: string;
   params: SQLBindValue[];
 } {
   const clauses: string[] = [];
   const params: SQLBindValue[] = [];
+  let joinClause = '';
+
+  if (options.courseId !== undefined) {
+    joinClause = `INNER JOIN ${DATABASE_TABLES.lessons} l ON l.id = v.lesson_id`;
+    clauses.push('l.course_id = ?');
+    params.push(assertValidId(options.courseId, 'courseId'));
+  }
 
   if (options.languageId !== undefined) {
-    clauses.push('language_id = ?');
+    clauses.push('v.language_id = ?');
     params.push(assertValidId(options.languageId, 'languageId'));
   }
 
   if (options.lessonId !== undefined) {
-    clauses.push('lesson_id = ?');
+    clauses.push('v.lesson_id = ?');
     params.push(assertValidId(options.lessonId, 'lessonId'));
   }
 
   if (options.partOfSpeech !== undefined) {
-    clauses.push('part_of_speech = ?');
+    clauses.push('v.part_of_speech = ?');
     params.push(assertPartOfSpeech(options.partOfSpeech));
   }
 
   if (options.maxDifficulty !== undefined) {
-    clauses.push('difficulty_score <= ?');
+    clauses.push('v.difficulty_score <= ?');
     params.push(assertDifficultyScore(options.maxDifficulty));
   }
 
@@ -94,12 +103,13 @@ function buildFilterClauses(options: VocabularyFilterOptions): {
   if (trimmedQuery.length > 0) {
     const pattern = `%${escapeLikePattern(trimmedQuery)}%`;
     clauses.push(
-      "(term LIKE ? ESCAPE '\\' OR translation LIKE ? ESCAPE '\\' OR COALESCE(example_sentence, '') LIKE ? ESCAPE '\\')",
+      "(v.term LIKE ? ESCAPE '\\' OR v.translation LIKE ? ESCAPE '\\' OR COALESCE(v.example_sentence, '') LIKE ? ESCAPE '\\')",
     );
     params.push(pattern, pattern, pattern);
   }
 
   return {
+    joinClause,
     whereClause: clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '',
     params,
   };
@@ -190,14 +200,26 @@ export class SqliteVocabularyRepository implements VocabularyRepository {
     try {
       const row = await this.db.getFirstAsync<VocabularyRow>(
         `SELECT ${VOCABULARY_COLUMNS}
-         FROM ${DATABASE_TABLES.vocabulary}
-         WHERE id = ?;`,
+         FROM ${DATABASE_TABLES.vocabulary} v
+         WHERE v.id = ?;`,
         id.trim(),
       );
       return row ? mapVocabularyRow(row) : null;
     } catch (error) {
       throw classifySqliteError(error, `Failed to load vocabulary "${id}"`);
     }
+  }
+
+  async getVocabularyByLesson(lessonId: string): Promise<Vocabulary[]> {
+    return this.getAllVocabulary({ lessonId });
+  }
+
+  async getVocabularyByCourse(
+    courseId: string,
+    options: Omit<VocabularyFilterOptions, 'courseId'> = {},
+  ): Promise<Vocabulary[]> {
+    const validCourseId = assertValidId(courseId, 'courseId');
+    return this.getAllVocabulary({ ...options, courseId: validCourseId });
   }
 
   async getVocabularyByLanguage(
@@ -207,17 +229,14 @@ export class SqliteVocabularyRepository implements VocabularyRepository {
     return this.getAllVocabulary({ ...options, languageId });
   }
 
-  async getVocabularyByLesson(lessonId: string): Promise<Vocabulary[]> {
-    return this.getAllVocabulary({ lessonId });
-  }
-
   async getAllVocabulary(options: VocabularyFilterOptions = {}): Promise<Vocabulary[]> {
-    const { whereClause, params } = buildFilterClauses(options);
+    const { joinClause, whereClause, params } = buildFilterQueryParts(options);
     const sql = `
       SELECT ${VOCABULARY_COLUMNS}
-      FROM ${DATABASE_TABLES.vocabulary}
+      FROM ${DATABASE_TABLES.vocabulary} v
+      ${joinClause}
       ${whereClause}
-      ORDER BY difficulty_score ASC, term ASC;
+      ORDER BY v.difficulty_score ASC, v.term ASC;
     `;
 
     try {
@@ -346,8 +365,13 @@ export class SqliteVocabularyRepository implements VocabularyRepository {
   }
 
   async getVocabularyCount(options: VocabularyFilterOptions = {}): Promise<number> {
-    const { whereClause, params } = buildFilterClauses(options);
-    const sql = `SELECT COUNT(*) AS count FROM ${DATABASE_TABLES.vocabulary} ${whereClause};`;
+    const { joinClause, whereClause, params } = buildFilterQueryParts(options);
+    const sql = `
+      SELECT COUNT(*) AS count
+      FROM ${DATABASE_TABLES.vocabulary} v
+      ${joinClause}
+      ${whereClause};
+    `;
 
     try {
       const row = await this.db.getFirstAsync<{ count: number }>(sql, ...params);
@@ -360,5 +384,32 @@ export class SqliteVocabularyRepository implements VocabularyRepository {
   async vocabularyExists(id: string): Promise<boolean> {
     const entry = await this.getVocabularyById(id);
     return entry !== null;
+  }
+
+  async getRandomVocabulary(
+    limit: number,
+    options: VocabularyFilterOptions = {},
+  ): Promise<Vocabulary[]> {
+    const validLimit = assertNonNegativeInteger(limit, 'limit');
+    if (validLimit === 0) {
+      return [];
+    }
+
+    const { joinClause, whereClause, params } = buildFilterQueryParts(options);
+    const sql = `
+      SELECT ${VOCABULARY_COLUMNS}
+      FROM ${DATABASE_TABLES.vocabulary} v
+      ${joinClause}
+      ${whereClause}
+      ORDER BY RANDOM()
+      LIMIT ?;
+    `;
+
+    try {
+      const rows = await this.db.getAllAsync<VocabularyRow>(sql, ...params, validLimit);
+      return rows.map(mapVocabularyRow);
+    } catch (error) {
+      throw classifySqliteError(error, 'Failed to select random vocabulary');
+    }
   }
 }

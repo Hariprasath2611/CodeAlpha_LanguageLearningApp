@@ -20,6 +20,7 @@ export type {
   LearningProgressRepository,
   LessonRepository,
   UserSettingsRepository,
+  VocabularyProgressRepository,
   VocabularyRepository,
 } from './contracts';
 export { SqliteCourseRepository } from './courseRepository';
@@ -27,4 +28,5 @@ export { SqliteLanguageRepository } from './languageRepository';
 export { SqliteLearningProgressRepository } from './learningProgressRepository';
 export { SqliteLessonRepository } from './lessonRepository';
 export { SqliteUserSettingsRepository } from './userSettingsRepository';
+export { SqliteVocabularyProgressRepository } from './vocabularyProgressRepository';
 export { SqliteVocabularyRepository } from './vocabularyRepository';

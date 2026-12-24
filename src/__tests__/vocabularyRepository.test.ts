@@ -16,6 +16,7 @@ import { createNodeSqliteClient } from './helpers/nodeSqliteAdapter';
 describe('SqliteVocabularyRepository', () => {
   let db: DatabaseClient;
   let languageRepo: SqliteLanguageRepository;
+  let courseRepo: SqliteCourseRepository;
   let lessonRepo: SqliteLessonRepository;
   let vocabRepo: SqliteVocabularyRepository;
 
@@ -23,7 +24,7 @@ describe('SqliteVocabularyRepository', () => {
     db = createNodeSqliteClient(':memory:');
     await initializeDatabase({ client: db, skipSeed: true });
     languageRepo = new SqliteLanguageRepository(db);
-    const courseRepo = new SqliteCourseRepository(db);
+    courseRepo = new SqliteCourseRepository(db);
     lessonRepo = new SqliteLessonRepository(db);
     vocabRepo = new SqliteVocabularyRepository(db);
 
@@ -220,5 +221,99 @@ describe('SqliteVocabularyRepository', () => {
 
     await languageRepo.delete('lang-es');
     expect(await vocabRepo.getVocabularyById('v-link')).toBeNull();
+  });
+
+  it('retrieves vocabulary scoped to a course via getVocabularyByCourse()', async () => {
+    await courseRepo.createCourse({
+      id: 'course-es-2',
+      languageId: 'lang-es',
+      title: 'Spanish Travel',
+      level: 'intermediate',
+    });
+    await lessonRepo.createLesson({
+      id: 'lesson-es-2',
+      courseId: 'course-es-2',
+      title: 'Airport',
+    });
+
+    await vocabRepo.createVocabulary({
+      id: 'v-c1-1',
+      languageId: 'lang-es',
+      lessonId: 'lesson-es-1',
+      term: 'Hola',
+      translation: 'Hello',
+      partOfSpeech: 'interjection',
+      difficultyScore: 1,
+    });
+    await vocabRepo.createVocabulary({
+      id: 'v-c2-1',
+      languageId: 'lang-es',
+      lessonId: 'lesson-es-2',
+      term: 'Vuelo',
+      translation: 'Flight',
+      partOfSpeech: 'noun',
+      difficultyScore: 2,
+    });
+    await vocabRepo.createVocabulary({
+      id: 'v-unlinked',
+      languageId: 'lang-es',
+      term: 'Sol',
+      translation: 'Sun',
+      partOfSpeech: 'noun',
+      difficultyScore: 1,
+    });
+
+    const course1Vocab = await vocabRepo.getVocabularyByCourse('course-es-1');
+    expect(course1Vocab.map((v) => v.id)).toEqual(['v-c1-1']);
+
+    const course2Vocab = await vocabRepo.getVocabularyByCourse('course-es-2', {
+      partOfSpeech: 'noun',
+    });
+    expect(course2Vocab.map((v) => v.id)).toEqual(['v-c2-1']);
+
+    expect(await vocabRepo.getVocabularyCount({ courseId: 'course-es-2' })).toBe(1);
+    expect(await vocabRepo.getVocabularyByCourse('course-empty')).toEqual([]);
+  });
+
+  it('returns bounded unique random vocabulary via getRandomVocabulary()', async () => {
+    await vocabRepo.createVocabulary({
+      id: 'v-r1',
+      languageId: 'lang-es',
+      lessonId: 'lesson-es-1',
+      term: 'Uno',
+      translation: 'One',
+    });
+    await vocabRepo.createVocabulary({
+      id: 'v-r2',
+      languageId: 'lang-es',
+      lessonId: 'lesson-es-1',
+      term: 'Dos',
+      translation: 'Two',
+    });
+    await vocabRepo.createVocabulary({
+      id: 'v-r3',
+      languageId: 'lang-es',
+      term: 'Tres',
+      translation: 'Three',
+    });
+    await vocabRepo.createVocabulary({
+      id: 'v-r-fr',
+      languageId: 'lang-fr',
+      term: 'Bonjour',
+      translation: 'Hello',
+    });
+
+    expect(await vocabRepo.getRandomVocabulary(0)).toEqual([]);
+
+    const sample = await vocabRepo.getRandomVocabulary(2, { languageId: 'lang-es' });
+    expect(sample).toHaveLength(2);
+    expect(new Set(sample.map((item) => item.id)).size).toBe(2);
+    expect(sample.every((item) => item.languageId === 'lang-es')).toBe(true);
+
+    const byCourse = await vocabRepo.getRandomVocabulary(5, { courseId: 'course-es-1' });
+    expect(byCourse).toHaveLength(2);
+    expect(byCourse.every((item) => item.lessonId === 'lesson-es-1')).toBe(true);
+
+    await expect(vocabRepo.getRandomVocabulary(-1)).rejects.toBeInstanceOf(ValidationError);
   });
 });

@@ -16,6 +16,9 @@ import type {
   UpsertLearningProgressInput,
   Vocabulary,
   VocabularyFilterOptions,
+  VocabularyProgress,
+  VocabularyProgressStatus,
+  VocabularyProgressSummary,
 } from '../models';
 
 export interface CourseService {
@@ -62,6 +65,10 @@ export interface VocabularyService {
     languageId: string,
     options?: Omit<VocabularyFilterOptions, 'languageId'>,
   ): Promise<Vocabulary[]>;
+  listVocabularyForCourse(
+    courseId: string,
+    options?: Omit<VocabularyFilterOptions, 'courseId'>,
+  ): Promise<Vocabulary[]>;
   listVocabularyForLesson(lessonId: string): Promise<Vocabulary[]>;
   listAllVocabulary(options?: VocabularyFilterOptions): Promise<Vocabulary[]>;
   discoverVocabulary(options?: VocabularyFilterOptions): Promise<Vocabulary[]>;
@@ -69,12 +76,31 @@ export interface VocabularyService {
     query: string,
     options?: Omit<VocabularyFilterOptions, 'searchQuery'>,
   ): Promise<Vocabulary[]>;
+  getRandomVocabulary(
+    limit: number,
+    options?: VocabularyFilterOptions,
+  ): Promise<Vocabulary[]>;
   getVocabularyById(vocabularyId: string): Promise<Vocabulary | null>;
   getVocabularyCount(options?: VocabularyFilterOptions): Promise<number>;
   vocabularyExists(vocabularyId: string): Promise<boolean>;
   createVocabulary(input: CreateVocabularyInput): Promise<Vocabulary>;
   updateVocabulary(vocabularyId: string, input: UpdateVocabularyInput): Promise<Vocabulary>;
   deleteVocabulary(vocabularyId: string): Promise<boolean>;
+  recordVocabularyReview(
+    vocabularyId: string,
+    status: VocabularyProgressStatus,
+  ): Promise<VocabularyProgress>;
+  getVocabularyProgress(vocabularyId: string): Promise<VocabularyProgress | null>;
+  getVocabularyProgressMap(options?: {
+    languageId?: string;
+    courseId?: string;
+    lessonId?: string;
+  }): Promise<Record<string, VocabularyProgress>>;
+  getVocabularyProgressSummary(options?: {
+    languageId?: string;
+    courseId?: string;
+    lessonId?: string;
+  }): Promise<VocabularyProgressSummary>;
 }
 
 export interface LearningProgressService {

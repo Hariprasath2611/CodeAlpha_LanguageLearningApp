@@ -7,6 +7,7 @@ import {
   SqliteLearningProgressRepository,
   SqliteLessonRepository,
   SqliteUserSettingsRepository,
+  SqliteVocabularyProgressRepository,
   SqliteVocabularyRepository,
 } from '../repositories';
 import {
@@ -61,6 +62,7 @@ export function useAppInitialization(): AppInitializationState {
         const courseRepo = new SqliteCourseRepository(result.db);
         const lessonRepo = new SqliteLessonRepository(result.db);
         const vocabularyRepo = new SqliteVocabularyRepository(result.db);
+        const vocabularyProgressRepo = new SqliteVocabularyProgressRepository(result.db);
         const progressRepo = new SqliteLearningProgressRepository(result.db);
 
         const langService = new LanguageService(languageRepo, settingsRepo);
@@ -70,6 +72,7 @@ export function useAppInitialization(): AppInitializationState {
           vocabularyRepo,
           languageRepo,
           lessonRepo,
+          vocabularyProgressRepo,
         );
         const nextProgressService = new DefaultLearningProgressService(progressRepo, lessonRepo);
 

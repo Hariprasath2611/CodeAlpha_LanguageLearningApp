@@ -11,6 +11,8 @@ import type {
   LearningProgress,
   Lesson,
   LessonFilterOptions,
+  PartOfSpeech,
+  RecordVocabularyReviewInput,
   UpdateCourseInput,
   UpdateLanguageInput,
   UpdateLessonInput,
@@ -20,6 +22,8 @@ import type {
   UserSettings,
   Vocabulary,
   VocabularyFilterOptions,
+  VocabularyProgress,
+  VocabularyProgressSummary,
 } from '../models';
 
 export interface LanguageRepository {
@@ -79,11 +83,15 @@ export interface LessonRepository {
 export interface VocabularyRepository {
   createVocabulary(input: CreateVocabularyInput): Promise<Vocabulary>;
   getVocabularyById(id: string): Promise<Vocabulary | null>;
+  getVocabularyByLesson(lessonId: string): Promise<Vocabulary[]>;
+  getVocabularyByCourse(
+    courseId: string,
+    options?: Omit<VocabularyFilterOptions, 'courseId'>,
+  ): Promise<Vocabulary[]>;
   getVocabularyByLanguage(
     languageId: string,
     options?: Omit<VocabularyFilterOptions, 'languageId'>,
   ): Promise<Vocabulary[]>;
-  getVocabularyByLesson(lessonId: string): Promise<Vocabulary[]>;
   getAllVocabulary(options?: VocabularyFilterOptions): Promise<Vocabulary[]>;
   updateVocabulary(id: string, input: UpdateVocabularyInput): Promise<Vocabulary>;
   deleteVocabulary(id: string): Promise<boolean>;
@@ -93,6 +101,26 @@ export interface VocabularyRepository {
   ): Promise<Vocabulary[]>;
   getVocabularyCount(options?: VocabularyFilterOptions): Promise<number>;
   vocabularyExists(id: string): Promise<boolean>;
+  getRandomVocabulary(
+    limit: number,
+    options?: VocabularyFilterOptions,
+  ): Promise<Vocabulary[]>;
+}
+
+export interface VocabularyProgressRepository {
+  getByVocabularyId(vocabularyId: string): Promise<VocabularyProgress | null>;
+  getByLanguageId(languageId: string): Promise<VocabularyProgress[]>;
+  getByLessonId(lessonId: string): Promise<VocabularyProgress[]>;
+  getByCourseId(courseId: string): Promise<VocabularyProgress[]>;
+  getAll(): Promise<VocabularyProgress[]>;
+  recordReview(input: RecordVocabularyReviewInput): Promise<VocabularyProgress>;
+  getSummary(options?: {
+    languageId?: string;
+    courseId?: string;
+    lessonId?: string;
+    partOfSpeech?: PartOfSpeech;
+  }): Promise<VocabularyProgressSummary>;
+  resetProgress(vocabularyId: string): Promise<boolean>;
 }
 
 export interface LearningProgressRepository {

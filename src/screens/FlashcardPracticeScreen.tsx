@@ -3,7 +3,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { EmptyStateView, ErrorStateView, LoadingView } from '../components';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../constants';
-import type { Language, Vocabulary } from '../models';
+import type {
+  Language,
+  Vocabulary,
+  VocabularyProgress,
+  VocabularyProgressSummary,
+} from '../models';
 import type { VocabularyService } from '../services';
 import { getUserFriendlyErrorMessage } from '../utils';
 
@@ -25,10 +30,14 @@ export function FlashcardPracticeScreen({
   const selectedLanguageId = selectedLanguage?.id;
   const [fullDeck, setFullDeck] = useState<Vocabulary[]>([]);
   const [activeDeck, setActiveDeck] = useState<Vocabulary[]>([]);
+  const [progressMap, setProgressMap] = useState<Record<string, VocabularyProgress>>({});
+  const [summary, setSummary] = useState<VocabularyProgressSummary | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isRevealed, setIsRevealed] = useState(false);
   const [knownIds, setKnownIds] = useState<string[]>([]);
   const [reviewIds, setReviewIds] = useState<string[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isComplete, setIsComplete] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,18 +45,40 @@ export function FlashcardPracticeScreen({
   const loadDeck = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    setSaveError(null);
 
     try {
-      const items = await vocabularyService.discoverVocabulary({
-        languageId: selectedLanguageId,
-        lessonId,
-      });
+      const [items, savedProgressMap, savedSummary] = await Promise.all([
+        vocabularyService.discoverVocabulary({
+          languageId: selectedLanguageId,
+          lessonId,
+        }),
+        vocabularyService.getVocabularyProgressMap({
+          languageId: selectedLanguageId,
+          lessonId,
+        }),
+        vocabularyService.getVocabularyProgressSummary({
+          languageId: selectedLanguageId,
+          lessonId,
+        }),
+      ]);
+
       setFullDeck(items);
       setActiveDeck(items);
+      setProgressMap(savedProgressMap);
+      setSummary(savedSummary);
       setCurrentIndex(0);
       setIsRevealed(false);
-      setKnownIds([]);
-      setReviewIds([]);
+      setKnownIds(
+        items
+          .filter((item) => savedProgressMap[item.id]?.status === 'known')
+          .map((item) => item.id),
+      );
+      setReviewIds(
+        items
+          .filter((item) => savedProgressMap[item.id]?.status === 'practice_again')
+          .map((item) => item.id),
+      );
       setIsComplete(false);
     } catch (err) {
       setError(getUserFriendlyErrorMessage(err));
@@ -59,17 +90,38 @@ export function FlashcardPracticeScreen({
   useEffect(() => {
     let active = true;
 
-    vocabularyService
-      .discoverVocabulary({
+    Promise.all([
+      vocabularyService.discoverVocabulary({
         languageId: selectedLanguageId,
         lessonId,
-      })
-      .then((items) => {
+      }),
+      vocabularyService.getVocabularyProgressMap({
+        languageId: selectedLanguageId,
+        lessonId,
+      }),
+      vocabularyService.getVocabularyProgressSummary({
+        languageId: selectedLanguageId,
+        lessonId,
+      }),
+    ])
+      .then(([items, savedProgressMap, savedSummary]) => {
         if (!active) {
           return;
         }
         setFullDeck(items);
         setActiveDeck(items);
+        setProgressMap(savedProgressMap);
+        setSummary(savedSummary);
+        setKnownIds(
+          items
+            .filter((item) => savedProgressMap[item.id]?.status === 'known')
+            .map((item) => item.id),
+        );
+        setReviewIds(
+          items
+            .filter((item) => savedProgressMap[item.id]?.status === 'practice_again')
+            .map((item) => item.id),
+        );
         setError(null);
       })
       .catch((err: unknown) => {
@@ -90,29 +142,54 @@ export function FlashcardPracticeScreen({
     };
   }, [lessonId, selectedLanguageId, vocabularyService]);
 
-  const handleMark = (known: boolean) => {
+  const handleMark = async (known: boolean) => {
     const currentCard = activeDeck[currentIndex];
-    if (!currentCard) {
+    if (!currentCard || isSaving) {
       return;
     }
 
-    if (known) {
-      setKnownIds((prev) =>
-        prev.includes(currentCard.id) ? prev : [...prev, currentCard.id],
-      );
-      setReviewIds((prev) => prev.filter((id) => id !== currentCard.id));
-    } else {
-      setReviewIds((prev) =>
-        prev.includes(currentCard.id) ? prev : [...prev, currentCard.id],
-      );
-      setKnownIds((prev) => prev.filter((id) => id !== currentCard.id));
-    }
+    const nextStatus = known ? 'known' : 'practice_again';
+    setIsSaving(true);
+    setSaveError(null);
 
-    if (currentIndex + 1 >= activeDeck.length) {
-      setIsComplete(true);
-    } else {
-      setCurrentIndex((prev) => prev + 1);
-      setIsRevealed(false);
+    try {
+      const saved = await vocabularyService.recordVocabularyReview(
+        currentCard.id,
+        nextStatus,
+      );
+      setProgressMap((prev) => ({
+        ...prev,
+        [currentCard.id]: saved,
+      }));
+
+      if (known) {
+        setKnownIds((prev) =>
+          prev.includes(currentCard.id) ? prev : [...prev, currentCard.id],
+        );
+        setReviewIds((prev) => prev.filter((id) => id !== currentCard.id));
+      } else {
+        setReviewIds((prev) =>
+          prev.includes(currentCard.id) ? prev : [...prev, currentCard.id],
+        );
+        setKnownIds((prev) => prev.filter((id) => id !== currentCard.id));
+      }
+
+      const updatedSummary = await vocabularyService.getVocabularyProgressSummary({
+        languageId: selectedLanguageId,
+        lessonId,
+      });
+      setSummary(updatedSummary);
+
+      if (currentIndex + 1 >= activeDeck.length) {
+        setIsComplete(true);
+      } else {
+        setCurrentIndex((prev) => prev + 1);
+        setIsRevealed(false);
+      }
+    } catch (err) {
+      setSaveError(getUserFriendlyErrorMessage(err));
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -120,14 +197,13 @@ export function FlashcardPracticeScreen({
     setActiveDeck(deck);
     setCurrentIndex(0);
     setIsRevealed(false);
-    setKnownIds([]);
-    setReviewIds([]);
+    setSaveError(null);
     setIsComplete(false);
   };
 
   const handlePracticeMissed = () => {
     const missedSet = new Set(reviewIds);
-    const missedDeck = activeDeck.filter((card) => missedSet.has(card.id));
+    const missedDeck = fullDeck.filter((card) => missedSet.has(card.id));
     if (missedDeck.length > 0) {
       handleRestartDeck(missedDeck);
     }
@@ -162,6 +238,9 @@ export function FlashcardPracticeScreen({
   }
 
   if (isComplete) {
+    const totalKnown = summary?.knownCount ?? knownIds.length;
+    const totalReview = summary?.practiceAgainCount ?? reviewIds.length;
+
     return (
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
         <View style={styles.summaryCard}>
@@ -169,19 +248,26 @@ export function FlashcardPracticeScreen({
           <Text style={styles.summaryTitle}>Great practice session!</Text>
           <Text style={styles.summarySubtitle}>
             You reviewed {activeDeck.length}{' '}
-            {activeDeck.length === 1 ? 'card' : 'cards'}.
+            {activeDeck.length === 1 ? 'card' : 'cards'}. Progress is saved locally.
           </Text>
 
           <View style={styles.statsRow}>
             <View style={[styles.statBox, styles.statKnown]}>
-              <Text style={styles.statNumber}>{knownIds.length}</Text>
+              <Text style={styles.statNumber}>{totalKnown}</Text>
               <Text style={styles.statLabel}>Known</Text>
             </View>
             <View style={[styles.statBox, styles.statReview]}>
-              <Text style={styles.statNumber}>{reviewIds.length}</Text>
+              <Text style={styles.statNumber}>{totalReview}</Text>
               <Text style={styles.statLabel}>Practice Again</Text>
             </View>
           </View>
+
+          {summary ? (
+            <Text style={styles.lifetimeText}>
+              Total saved reviews: {summary.totalReviews} · Unreviewed:{' '}
+              {summary.unreviewedCount}
+            </Text>
+          ) : null}
 
           {reviewIds.length > 0 ? (
             <Pressable
@@ -220,6 +306,7 @@ export function FlashcardPracticeScreen({
     return null;
   }
 
+  const savedCardProgress = progressMap[card.id];
   const progressPercent = Math.round(((currentIndex + 1) / activeDeck.length) * 100);
 
   return (
@@ -239,6 +326,12 @@ export function FlashcardPracticeScreen({
         </View>
       </View>
 
+      {saveError ? (
+        <View style={styles.errorBanner} accessibilityRole="alert">
+          <Text style={styles.errorText}>{saveError}</Text>
+        </View>
+      ) : null}
+
       <Pressable
         style={styles.flashcard}
         onPress={() => setIsRevealed((prev) => !prev)}
@@ -247,11 +340,36 @@ export function FlashcardPracticeScreen({
           isRevealed ? 'Hide translation' : 'Tap to reveal translation'
         }
       >
-        {card.partOfSpeech ? (
-          <View style={styles.posBadge}>
-            <Text style={styles.posText}>{card.partOfSpeech.toUpperCase()}</Text>
-          </View>
-        ) : null}
+        <View style={styles.badgeRow}>
+          {card.partOfSpeech ? (
+            <View style={styles.posBadge}>
+              <Text style={styles.posText}>{card.partOfSpeech.toUpperCase()}</Text>
+            </View>
+          ) : null}
+
+          {savedCardProgress ? (
+            <View
+              style={[
+                styles.statusBadge,
+                savedCardProgress.status === 'known'
+                  ? styles.statusBadgeKnown
+                  : styles.statusBadgeReview,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.statusBadgeText,
+                  savedCardProgress.status === 'known'
+                    ? styles.statusTextKnown
+                    : styles.statusTextReview,
+                ]}
+              >
+                {savedCardProgress.status === 'known' ? 'Known' : 'Practice again'} ·{' '}
+                {savedCardProgress.reviewCount}
+              </Text>
+            </View>
+          ) : null}
+        </View>
 
         <Text style={styles.term}>{card.term}</Text>
         {card.pronunciation ? (
@@ -280,15 +398,29 @@ export function FlashcardPracticeScreen({
 
       <View style={styles.actionsRow}>
         <Pressable
-          style={[styles.actionButton, styles.reviewButton]}
-          onPress={() => handleMark(false)}
+          style={[
+            styles.actionButton,
+            styles.reviewButton,
+            isSaving && styles.buttonDisabled,
+          ]}
+          disabled={isSaving}
+          onPress={() => {
+            void handleMark(false);
+          }}
           accessibilityRole="button"
         >
           <Text style={styles.reviewButtonText}>Practice Again</Text>
         </Pressable>
         <Pressable
-          style={[styles.actionButton, styles.knownButton]}
-          onPress={() => handleMark(true)}
+          style={[
+            styles.actionButton,
+            styles.knownButton,
+            isSaving && styles.buttonDisabled,
+          ]}
+          disabled={isSaving}
+          onPress={() => {
+            void handleMark(true);
+          }}
           accessibilityRole="button"
         >
           <Text style={styles.knownButtonText}>Know It ✓</Text>
@@ -362,6 +494,17 @@ const styles = StyleSheet.create({
     borderRadius: RADII.pill,
     backgroundColor: COLORS.primary,
   },
+  errorBanner: {
+    padding: SPACING.md,
+    borderRadius: RADII.md,
+    backgroundColor: COLORS.errorLight,
+    marginBottom: SPACING.md,
+  },
+  errorText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.error,
+    fontWeight: '600',
+  },
   flashcard: {
     minHeight: 280,
     backgroundColor: COLORS.surface,
@@ -373,16 +516,42 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: SPACING.xl,
   },
+  badgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: SPACING.sm,
+    marginBottom: SPACING.lg,
+  },
   posBadge: {
     backgroundColor: COLORS.primaryLight,
     paddingHorizontal: SPACING.sm,
     paddingVertical: 4,
     borderRadius: RADII.sm,
-    marginBottom: SPACING.lg,
   },
   posText: {
     ...TYPOGRAPHY.label,
     color: COLORS.primaryDark,
+  },
+  statusBadge: {
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 4,
+    borderRadius: RADII.sm,
+  },
+  statusBadgeKnown: {
+    backgroundColor: COLORS.successLight,
+  },
+  statusBadgeReview: {
+    backgroundColor: COLORS.warningLight,
+  },
+  statusBadgeText: {
+    ...TYPOGRAPHY.label,
+  },
+  statusTextKnown: {
+    color: COLORS.success,
+  },
+  statusTextReview: {
+    color: COLORS.warning,
   },
   term: {
     fontSize: 32,
@@ -448,6 +617,9 @@ const styles = StyleSheet.create({
     borderRadius: RADII.md,
     alignItems: 'center',
   },
+  buttonDisabled: {
+    opacity: 0.65,
+  },
   reviewButton: {
     backgroundColor: COLORS.warningLight,
     borderWidth: 1,
@@ -509,7 +681,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: SPACING.md,
     width: '100%',
-    marginBottom: SPACING.xl,
+    marginBottom: SPACING.md,
   },
   statBox: {
     flex: 1,
@@ -533,6 +705,13 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     fontWeight: '600',
     marginTop: 2,
+  },
+  lifetimeText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textMuted,
+    fontWeight: '600',
+    marginBottom: SPACING.xl,
+    textAlign: 'center',
   },
   primaryButton: {
     width: '100%',

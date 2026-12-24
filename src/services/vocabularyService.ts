@@ -3,10 +3,14 @@ import type {
   UpdateVocabularyInput,
   Vocabulary,
   VocabularyFilterOptions,
+  VocabularyProgress,
+  VocabularyProgressStatus,
+  VocabularyProgressSummary,
 } from '../models';
 import type {
   LanguageRepository,
   LessonRepository,
+  VocabularyProgressRepository,
   VocabularyRepository,
 } from '../repositories';
 import {
@@ -20,14 +24,15 @@ import {
 import type { VocabularyService } from './contracts';
 
 /**
- * Production vocabulary management service backed by VocabularyRepository.
- * Optionally validates target language and lesson relationships when repositories are provided.
+ * Production vocabulary management service backed by VocabularyRepository
+ * and optional VocabularyProgressRepository for persistent flashcard reviews.
  */
 export class DefaultVocabularyService implements VocabularyService {
   constructor(
     private readonly repository?: VocabularyRepository,
     private readonly languageRepository?: LanguageRepository,
     private readonly lessonRepository?: LessonRepository,
+    private readonly progressRepository?: VocabularyProgressRepository,
   ) {}
 
   private requireRepository(): VocabularyRepository {
@@ -35,6 +40,13 @@ export class DefaultVocabularyService implements VocabularyService {
       throw new NotImplementedError('VocabularyRepository');
     }
     return this.repository;
+  }
+
+  private requireProgressRepository(): VocabularyProgressRepository {
+    if (!this.progressRepository) {
+      throw new NotImplementedError('VocabularyProgressRepository');
+    }
+    return this.progressRepository;
   }
 
   private async ensureLanguageExists(languageId: string): Promise<void> {
@@ -69,6 +81,16 @@ export class DefaultVocabularyService implements VocabularyService {
       : this.requireRepository().getVocabularyByLanguage(validLanguageId);
   }
 
+  async listVocabularyForCourse(
+    courseId: string,
+    options?: Omit<VocabularyFilterOptions, 'courseId'>,
+  ): Promise<Vocabulary[]> {
+    const validCourseId = assertValidId(courseId, 'courseId');
+    return options !== undefined
+      ? this.requireRepository().getVocabularyByCourse(validCourseId, options)
+      : this.requireRepository().getVocabularyByCourse(validCourseId);
+  }
+
   async listVocabularyForLesson(lessonId: string): Promise<Vocabulary[]> {
     return this.requireRepository().getVocabularyByLesson(assertValidId(lessonId, 'lessonId'));
   }
@@ -91,6 +113,15 @@ export class DefaultVocabularyService implements VocabularyService {
     return options !== undefined
       ? this.requireRepository().searchVocabulary(normalized, options)
       : this.requireRepository().searchVocabulary(normalized);
+  }
+
+  async getRandomVocabulary(
+    limit: number,
+    options?: VocabularyFilterOptions,
+  ): Promise<Vocabulary[]> {
+    return options !== undefined
+      ? this.requireRepository().getRandomVocabulary(limit, options)
+      : this.requireRepository().getRandomVocabulary(limit);
   }
 
   async getVocabularyById(vocabularyId: string): Promise<Vocabulary | null> {
@@ -158,5 +189,54 @@ export class DefaultVocabularyService implements VocabularyService {
       logger.info('Vocabulary deleted', { vocabularyId: validId });
     }
     return deleted;
+  }
+
+  async recordVocabularyReview(
+    vocabularyId: string,
+    status: VocabularyProgressStatus,
+  ): Promise<VocabularyProgress> {
+    const validId = assertValidId(vocabularyId, 'vocabularyId');
+    const exists = await this.requireRepository().vocabularyExists(validId);
+    if (!exists) {
+      throw new NotFoundError(`Vocabulary "${validId}" does not exist.`, {
+        vocabularyId: validId,
+      });
+    }
+    return this.requireProgressRepository().recordReview({
+      vocabularyId: validId,
+      status,
+    });
+  }
+
+  async getVocabularyProgress(vocabularyId: string): Promise<VocabularyProgress | null> {
+    if (typeof vocabularyId !== 'string' || vocabularyId.trim().length === 0) {
+      return null;
+    }
+    return this.requireProgressRepository().getByVocabularyId(vocabularyId.trim());
+  }
+
+  async getVocabularyProgressMap(
+    options: { languageId?: string; courseId?: string; lessonId?: string } = {},
+  ): Promise<Record<string, VocabularyProgress>> {
+    const repo = this.requireProgressRepository();
+    const records = options.lessonId
+      ? await repo.getByLessonId(options.lessonId)
+      : options.courseId
+        ? await repo.getByCourseId(options.courseId)
+        : options.languageId
+          ? await repo.getByLanguageId(options.languageId)
+          : await repo.getAll();
+
+    const map: Record<string, VocabularyProgress> = {};
+    for (const record of records) {
+      map[record.vocabularyId] = record;
+    }
+    return map;
+  }
+
+  async getVocabularyProgressSummary(
+    options: { languageId?: string; courseId?: string; lessonId?: string } = {},
+  ): Promise<VocabularyProgressSummary> {
+    return this.requireProgressRepository().getSummary(options);
   }
 }

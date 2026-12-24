@@ -37,7 +37,11 @@ export type { ThemePreference, UpdateUserSettingsInput, UserSettings } from './u
 export type {
   CreateVocabularyInput,
   PartOfSpeech,
+  RecordVocabularyReviewInput,
   UpdateVocabularyInput,
   Vocabulary,
   VocabularyFilterOptions,
+  VocabularyProgress,
+  VocabularyProgressStatus,
+  VocabularyProgressSummary,
 } from './vocabulary';

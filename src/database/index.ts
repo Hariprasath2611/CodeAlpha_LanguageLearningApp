@@ -24,6 +24,7 @@ export {
   MIGRATE_V2_COURSES_SQL,
   MIGRATE_V3_LESSONS_SQL,
   MIGRATE_V4_VOCABULARY_SQL,
+  MIGRATE_V5_VOCABULARY_PROGRESS_SQL,
 } from './schema';
 export {
   seedDefaultData,

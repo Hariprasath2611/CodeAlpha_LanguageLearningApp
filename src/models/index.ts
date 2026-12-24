@@ -19,7 +19,13 @@ export type {
   ProgressStatus,
   UpsertLearningProgressInput,
 } from './learningProgress';
-export type { CreateLessonInput, Lesson, LessonType } from './lesson';
+export type {
+  CreateLessonInput,
+  Lesson,
+  LessonFilterOptions,
+  LessonType,
+  UpdateLessonInput,
+} from './lesson';
 export type {
   CreateQuizInput,
   CreateQuizQuestionInput,

@@ -6,6 +6,7 @@ import {
   CREATE_V1_INDEXES_SQL,
   CREATE_V1_TABLES_SQL,
   MIGRATE_V2_COURSES_SQL,
+  MIGRATE_V3_LESSONS_SQL,
 } from './schema';
 import type { DatabaseClient, DatabaseMigration, MigrationRecord } from './types';
 
@@ -29,6 +30,13 @@ export const MIGRATIONS: readonly DatabaseMigration[] = [
     name: 'add_course_active_status_and_indexes',
     async up(db: DatabaseClient): Promise<void> {
       await db.execAsync(MIGRATE_V2_COURSES_SQL);
+    },
+  },
+  {
+    version: 3,
+    name: 'add_lesson_metadata_and_indexes',
+    async up(db: DatabaseClient): Promise<void> {
+      await db.execAsync(MIGRATE_V3_LESSONS_SQL);
     },
   },
 ];

@@ -10,8 +10,10 @@ import type {
   LanguageProgressSummary,
   LearningProgress,
   Lesson,
+  LessonFilterOptions,
   UpdateCourseInput,
   UpdateLanguageInput,
+  UpdateLessonInput,
   UpdateUserSettingsInput,
   UpsertLearningProgressInput,
   UserSettings,
@@ -59,10 +61,17 @@ export interface CourseRepository {
 }
 
 export interface LessonRepository {
-  getByCourseId(courseId: string): Promise<Lesson[]>;
-  getById(id: string): Promise<Lesson | null>;
-  create(input: CreateLessonInput): Promise<Lesson>;
-  delete(id: string): Promise<boolean>;
+  createLesson(input: CreateLessonInput): Promise<Lesson>;
+  getLessonById(id: string): Promise<Lesson | null>;
+  getLessonsByCourse(courseId: string, options?: LessonFilterOptions): Promise<Lesson[]>;
+  getAllLessons(options?: LessonFilterOptions): Promise<Lesson[]>;
+  updateLesson(id: string, input: UpdateLessonInput): Promise<Lesson>;
+  deleteLesson(id: string): Promise<boolean>;
+  getLessonCount(courseId: string, options?: LessonFilterOptions): Promise<number>;
+  getNextLesson(lessonId: string, options?: LessonFilterOptions): Promise<Lesson | null>;
+  getPreviousLesson(lessonId: string, options?: LessonFilterOptions): Promise<Lesson | null>;
+  lessonExists(id: string): Promise<boolean>;
+  reorderLessons(courseId: string, orderedLessonIds: readonly string[]): Promise<Lesson[]>;
 }
 
 export interface VocabularyRepository {

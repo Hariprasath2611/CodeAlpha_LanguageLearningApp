@@ -1,4 +1,9 @@
-import type { DifficultyLevel, LanguageDirection, ThemePreference } from '../models';
+import type {
+  DifficultyLevel,
+  LanguageDirection,
+  LessonType,
+  ThemePreference,
+} from '../models';
 import { ValidationError } from '../utils';
 
 const VALID_DIFFICULTY_LEVELS: readonly DifficultyLevel[] = [
@@ -6,6 +11,14 @@ const VALID_DIFFICULTY_LEVELS: readonly DifficultyLevel[] = [
   'elementary',
   'intermediate',
   'advanced',
+];
+
+const VALID_LESSON_TYPES: readonly LessonType[] = [
+  'vocabulary',
+  'grammar',
+  'reading',
+  'listening',
+  'conversation',
 ];
 
 export function toBoolean(value: number | boolean): boolean {
@@ -33,6 +46,27 @@ export function buildCourseId(languageId: string, title: string): string {
     .slice(0, 36);
   const safeLang = languageId.replace(/^lang-/, '').slice(0, 16);
   return `course-${safeLang}-${slug || 'untitled'}`;
+}
+
+export function buildLessonId(courseId: string, title: string): string {
+  const slug = title
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32);
+  const safeCourse = courseId.replace(/^course-/, '').slice(0, 20);
+  return `lesson-${safeCourse}-${slug || 'untitled'}`;
+}
+
+export function assertLessonType(value: unknown): LessonType {
+  if (typeof value === 'string' && VALID_LESSON_TYPES.includes(value as LessonType)) {
+    return value as LessonType;
+  }
+  throw new ValidationError(
+    `Invalid lesson type "${String(value)}". Expected one of: ${VALID_LESSON_TYPES.join(', ')}.`,
+    { fieldName: 'lessonType', value },
+  );
 }
 
 export function assertDifficultyLevel(value: unknown): DifficultyLevel {

@@ -191,3 +191,21 @@ CREATE INDEX IF NOT EXISTS idx_courses_active_level_sort
 CREATE UNIQUE INDEX IF NOT EXISTS idx_courses_language_title_unique
   ON ${DATABASE_TABLES.courses} (language_id, title COLLATE NOCASE);
 `;
+
+export const MIGRATE_V3_LESSONS_SQL = `
+ALTER TABLE ${DATABASE_TABLES.lessons}
+  ADD COLUMN lesson_number INTEGER NOT NULL DEFAULT 1 CHECK (lesson_number >= 1);
+
+ALTER TABLE ${DATABASE_TABLES.lessons}
+  ADD COLUMN difficulty_level TEXT NOT NULL DEFAULT 'beginner'
+  CHECK (difficulty_level IN ('beginner', 'elementary', 'intermediate', 'advanced'));
+
+ALTER TABLE ${DATABASE_TABLES.lessons}
+  ADD COLUMN is_published INTEGER NOT NULL DEFAULT 1 CHECK (is_published IN (0, 1));
+
+CREATE INDEX IF NOT EXISTS idx_lessons_course_number
+  ON ${DATABASE_TABLES.lessons} (course_id, lesson_number, sort_order);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_lessons_course_title_unique
+  ON ${DATABASE_TABLES.lessons} (course_id, title COLLATE NOCASE);
+`;

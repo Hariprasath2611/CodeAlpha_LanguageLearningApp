@@ -11,6 +11,7 @@ import {
   ValidationError,
   assertValidId,
   classifySqliteError,
+  isIsoDateString,
 } from '../utils';
 import { assertPartOfSpeech, nowIso } from './baseRepository';
 import type { VocabularyProgressRepository } from './contracts';
@@ -156,6 +157,12 @@ export class SqliteVocabularyProgressRepository implements VocabularyProgressRep
   async recordReview(input: RecordVocabularyReviewInput): Promise<VocabularyProgress> {
     const vocabularyId = assertValidId(input.vocabularyId, 'vocabularyId');
     const status = assertReviewStatus(input.status);
+    if (input.reviewedAt !== undefined && !isIsoDateString(input.reviewedAt)) {
+      throw new ValidationError('reviewedAt must be a valid ISO-8601 date string.', {
+        fieldName: 'reviewedAt',
+        value: input.reviewedAt,
+      });
+    }
     const timestamp = input.reviewedAt ?? nowIso();
 
     try {

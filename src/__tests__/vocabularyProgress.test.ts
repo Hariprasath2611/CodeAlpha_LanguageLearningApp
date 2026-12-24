@@ -195,6 +195,26 @@ describe('Persistent vocabulary flashcard progress', () => {
     }
   });
 
+  it('rejects empty or invalid reviewedAt timestamps', async () => {
+    await expect(
+      progressRepo.recordReview({
+        vocabularyId: 'vocab-es-hola',
+        status: 'known',
+        reviewedAt: '',
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    await expect(
+      progressRepo.recordReview({
+        vocabularyId: 'vocab-es-hola',
+        status: 'known',
+        reviewedAt: 'not-a-valid-date',
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    expect(await progressRepo.getByVocabularyId('vocab-es-hola')).toBeNull();
+  });
+
   it('throws NotImplementedError when progress repository is not wired', async () => {
     const serviceWithoutProgress = new DefaultVocabularyService(vocabRepo);
     await expect(

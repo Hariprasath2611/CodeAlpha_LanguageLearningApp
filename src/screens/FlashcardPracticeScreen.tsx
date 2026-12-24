@@ -34,6 +34,7 @@ export function FlashcardPracticeScreen({
 }: FlashcardPracticeScreenProps) {
   const { colors, scaleFont } = usePreferences();
   const selectedLanguageId = selectedLanguage?.id;
+  const normalizedLessonId = lessonId?.trim() || undefined;
   const [fullDeck, setFullDeck] = useState<Vocabulary[]>([]);
   const [activeDeck, setActiveDeck] = useState<Vocabulary[]>([]);
   const [progressMap, setProgressMap] = useState<Record<string, VocabularyProgress>>({});
@@ -48,27 +49,41 @@ export function FlashcardPracticeScreen({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const savingRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const loadDeck = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    setSaveError(null);
+    if (mountedRef.current) {
+      setIsLoading(true);
+      setError(null);
+      setSaveError(null);
+    }
 
     try {
       const [items, savedProgressMap, savedSummary] = await Promise.all([
         vocabularyService.discoverVocabulary({
           languageId: selectedLanguageId,
-          lessonId,
+          lessonId: normalizedLessonId,
         }),
         vocabularyService.getVocabularyProgressMap({
           languageId: selectedLanguageId,
-          lessonId,
+          lessonId: normalizedLessonId,
         }),
         vocabularyService.getVocabularyProgressSummary({
           languageId: selectedLanguageId,
-          lessonId,
+          lessonId: normalizedLessonId,
         }),
       ]);
+
+      if (!mountedRef.current) {
+        return;
+      }
 
       setFullDeck(items);
       setActiveDeck(items);
@@ -88,11 +103,15 @@ export function FlashcardPracticeScreen({
       );
       setIsComplete(false);
     } catch (err) {
-      setError(getUserFriendlyErrorMessage(err));
+      if (mountedRef.current) {
+        setError(getUserFriendlyErrorMessage(err));
+      }
     } finally {
-      setIsLoading(false);
+      if (mountedRef.current) {
+        setIsLoading(false);
+      }
     }
-  }, [lessonId, selectedLanguageId, vocabularyService]);
+  }, [normalizedLessonId, selectedLanguageId, vocabularyService]);
 
   useEffect(() => {
     let active = true;
@@ -100,15 +119,15 @@ export function FlashcardPracticeScreen({
     Promise.all([
       vocabularyService.discoverVocabulary({
         languageId: selectedLanguageId,
-        lessonId,
+        lessonId: normalizedLessonId,
       }),
       vocabularyService.getVocabularyProgressMap({
         languageId: selectedLanguageId,
-        lessonId,
+        lessonId: normalizedLessonId,
       }),
       vocabularyService.getVocabularyProgressSummary({
         languageId: selectedLanguageId,
-        lessonId,
+        lessonId: normalizedLessonId,
       }),
     ])
       .then(([items, savedProgressMap, savedSummary]) => {
@@ -147,7 +166,7 @@ export function FlashcardPracticeScreen({
     return () => {
       active = false;
     };
-  }, [lessonId, selectedLanguageId, vocabularyService]);
+  }, [normalizedLessonId, selectedLanguageId, vocabularyService]);
 
   const handleMark = async (known: boolean) => {
     const currentCard = activeDeck[currentIndex];
@@ -165,6 +184,10 @@ export function FlashcardPracticeScreen({
         currentCard.id,
         nextStatus,
       );
+      if (!mountedRef.current) {
+        return;
+      }
+
       setProgressMap((prev) => ({
         ...prev,
         [currentCard.id]: saved,
@@ -184,8 +207,11 @@ export function FlashcardPracticeScreen({
 
       const updatedSummary = await vocabularyService.getVocabularyProgressSummary({
         languageId: selectedLanguageId,
-        lessonId,
+        lessonId: normalizedLessonId,
       });
+      if (!mountedRef.current) {
+        return;
+      }
       setSummary(updatedSummary);
 
       if (currentIndex + 1 >= activeDeck.length) {
@@ -195,10 +221,14 @@ export function FlashcardPracticeScreen({
         setIsRevealed(false);
       }
     } catch (err) {
-      setSaveError(getUserFriendlyErrorMessage(err));
+      if (mountedRef.current) {
+        setSaveError(getUserFriendlyErrorMessage(err));
+      }
     } finally {
       savingRef.current = false;
-      setIsSaving(false);
+      if (mountedRef.current) {
+        setIsSaving(false);
+      }
     }
   };
 

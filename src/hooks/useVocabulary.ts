@@ -33,6 +33,14 @@ export function useVocabulary(
   const [selectedPartOfSpeech, setSelectedPartOfSpeech] =
     useState<PartOfSpeechFilter>('all');
   const requestIdRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const fetchVocabulary = useCallback(async () => {
     if (!lessonId && !languageId) {
@@ -49,52 +57,51 @@ export function useVocabulary(
   }, [languageId, lessonId, searchQuery, selectedPartOfSpeech, vocabularyService]);
 
   useEffect(() => {
-    let active = true;
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
 
     fetchVocabulary()
       .then((result) => {
-        if (!active) {
+        if (!mountedRef.current || requestIdRef.current !== requestId) {
           return;
         }
         setItems(result);
         setError(null);
       })
       .catch((err: unknown) => {
-        if (!active) {
+        if (!mountedRef.current || requestIdRef.current !== requestId) {
           return;
         }
         setError(getUserFriendlyErrorMessage(err));
       })
       .finally(() => {
-        if (!active) {
+        if (!mountedRef.current || requestIdRef.current !== requestId) {
           return;
         }
         setIsLoading(false);
         setHasLoaded(true);
       });
-
-    return () => {
-      active = false;
-    };
   }, [fetchVocabulary]);
 
   const refresh = useCallback(async () => {
     const requestId = requestIdRef.current + 1;
     requestIdRef.current = requestId;
-    setIsLoading(true);
-    setError(null);
+    if (mountedRef.current) {
+      setIsLoading(true);
+      setError(null);
+    }
 
     try {
       const result = await fetchVocabulary();
-      if (requestIdRef.current === requestId) {
+      if (mountedRef.current && requestIdRef.current === requestId) {
         setItems(result);
       }
     } catch (err) {
-      if (requestIdRef.current === requestId) {
+      if (mountedRef.current && requestIdRef.current === requestId) {
         setError(getUserFriendlyErrorMessage(err));
       }
     } finally {
-      if (requestIdRef.current === requestId) {
+      if (mountedRef.current && requestIdRef.current === requestId) {
         setIsLoading(false);
         setHasLoaded(true);
       }

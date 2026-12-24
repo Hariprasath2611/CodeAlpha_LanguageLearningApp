@@ -1,2 +1,34 @@
-// SQLite database configuration, schema, migrations, and init helpers.
-export {};
+export {
+  closeDatabaseConnection,
+  configureDatabaseConnection,
+  getDatabaseConnection,
+  runInTransaction,
+} from './connection';
+export {
+  getInitializedDatabase,
+  initializeDatabase,
+  resetDatabaseState,
+  verifyDatabaseInitialization,
+} from './init';
+export {
+  MIGRATIONS,
+  getAppliedMigrations,
+  getCurrentSchemaVersion,
+  getLatestMigrationVersion,
+  runMigrations,
+} from './migrations';
+export {
+  CREATE_SCHEMA_MIGRATIONS_TABLE_SQL,
+  CREATE_V1_INDEXES_SQL,
+  CREATE_V1_TABLES_SQL,
+} from './schema';
+export { seedDefaultData } from './seed';
+export type {
+  DatabaseClient,
+  DatabaseHealthReport,
+  DatabaseMigration,
+  InitializeDatabaseOptions,
+  MigrationRecord,
+  SQLBindValue,
+  SQLRunResult,
+} from './types';

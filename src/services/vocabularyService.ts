@@ -1,14 +1,34 @@
-import type { CreateVocabularyInput, Vocabulary } from '../models';
-import type { VocabularyRepository } from '../repositories';
-import { NotImplementedError, assertValidId } from '../utils';
+import type {
+  CreateVocabularyInput,
+  UpdateVocabularyInput,
+  Vocabulary,
+  VocabularyFilterOptions,
+} from '../models';
+import type {
+  LanguageRepository,
+  LessonRepository,
+  VocabularyRepository,
+} from '../repositories';
+import {
+  InvalidLanguageError,
+  NotFoundError,
+  NotImplementedError,
+  assertNonEmptyString,
+  assertValidId,
+  logger,
+} from '../utils';
 import type { VocabularyService } from './contracts';
 
 /**
- * Foundation service for vocabulary management.
- * Full management, filtering, search, and practice deck operations are completed in the next step.
+ * Production vocabulary management service backed by VocabularyRepository.
+ * Optionally validates target language and lesson relationships when repositories are provided.
  */
 export class DefaultVocabularyService implements VocabularyService {
-  constructor(private readonly repository?: VocabularyRepository) {}
+  constructor(
+    private readonly repository?: VocabularyRepository,
+    private readonly languageRepository?: LanguageRepository,
+    private readonly lessonRepository?: LessonRepository,
+  ) {}
 
   private requireRepository(): VocabularyRepository {
     if (!this.repository) {
@@ -17,29 +37,126 @@ export class DefaultVocabularyService implements VocabularyService {
     return this.repository;
   }
 
-  async listVocabularyForLanguage(languageId: string): Promise<Vocabulary[]> {
-    return this.requireRepository().getVocabularyByLanguage(
-      assertValidId(languageId, 'languageId'),
-    );
+  private async ensureLanguageExists(languageId: string): Promise<void> {
+    if (!this.languageRepository) {
+      return;
+    }
+    const exists = await this.languageRepository.exists(languageId);
+    if (!exists) {
+      throw new InvalidLanguageError(`Language "${languageId}" does not exist.`, {
+        languageId,
+      });
+    }
+  }
+
+  private async ensureLessonExists(lessonId: string): Promise<void> {
+    if (!this.lessonRepository) {
+      return;
+    }
+    const exists = await this.lessonRepository.lessonExists(lessonId);
+    if (!exists) {
+      throw new NotFoundError(`Lesson "${lessonId}" does not exist.`, { lessonId });
+    }
+  }
+
+  async listVocabularyForLanguage(
+    languageId: string,
+    options?: Omit<VocabularyFilterOptions, 'languageId'>,
+  ): Promise<Vocabulary[]> {
+    const validLanguageId = assertValidId(languageId, 'languageId');
+    return options !== undefined
+      ? this.requireRepository().getVocabularyByLanguage(validLanguageId, options)
+      : this.requireRepository().getVocabularyByLanguage(validLanguageId);
   }
 
   async listVocabularyForLesson(lessonId: string): Promise<Vocabulary[]> {
     return this.requireRepository().getVocabularyByLesson(assertValidId(lessonId, 'lessonId'));
   }
 
+  async listAllVocabulary(options?: VocabularyFilterOptions): Promise<Vocabulary[]> {
+    return options !== undefined
+      ? this.requireRepository().getAllVocabulary(options)
+      : this.requireRepository().getAllVocabulary();
+  }
+
+  async discoverVocabulary(options: VocabularyFilterOptions = {}): Promise<Vocabulary[]> {
+    return this.requireRepository().getAllVocabulary(options);
+  }
+
+  async searchVocabulary(
+    query: string,
+    options?: Omit<VocabularyFilterOptions, 'searchQuery'>,
+  ): Promise<Vocabulary[]> {
+    const normalized = typeof query === 'string' ? query.trim() : '';
+    return options !== undefined
+      ? this.requireRepository().searchVocabulary(normalized, options)
+      : this.requireRepository().searchVocabulary(normalized);
+  }
+
   async getVocabularyById(vocabularyId: string): Promise<Vocabulary | null> {
-    return this.requireRepository().getVocabularyById(
-      assertValidId(vocabularyId, 'vocabularyId'),
-    );
+    if (typeof vocabularyId !== 'string' || vocabularyId.trim().length === 0) {
+      return null;
+    }
+    return this.requireRepository().getVocabularyById(vocabularyId.trim());
+  }
+
+  async getVocabularyCount(options?: VocabularyFilterOptions): Promise<number> {
+    return options !== undefined
+      ? this.requireRepository().getVocabularyCount(options)
+      : this.requireRepository().getVocabularyCount();
+  }
+
+  async vocabularyExists(vocabularyId: string): Promise<boolean> {
+    if (typeof vocabularyId !== 'string' || vocabularyId.trim().length === 0) {
+      return false;
+    }
+    return this.requireRepository().vocabularyExists(vocabularyId.trim());
   }
 
   async createVocabulary(input: CreateVocabularyInput): Promise<Vocabulary> {
-    return this.requireRepository().createVocabulary(input);
+    const languageId = assertValidId(input.languageId, 'languageId');
+    assertNonEmptyString(input.term, 'term');
+    assertNonEmptyString(input.translation, 'translation');
+    await this.ensureLanguageExists(languageId);
+
+    if (input.lessonId !== undefined && input.lessonId !== null) {
+      await this.ensureLessonExists(assertValidId(input.lessonId, 'lessonId'));
+    }
+
+    const created = await this.requireRepository().createVocabulary({
+      ...input,
+      languageId,
+    });
+    logger.info('Vocabulary created', {
+      vocabularyId: created.id,
+      languageId: created.languageId,
+    });
+    return created;
+  }
+
+  async updateVocabulary(
+    vocabularyId: string,
+    input: UpdateVocabularyInput,
+  ): Promise<Vocabulary> {
+    const validId = assertValidId(vocabularyId, 'vocabularyId');
+    if (input.languageId !== undefined) {
+      await this.ensureLanguageExists(assertValidId(input.languageId, 'languageId'));
+    }
+    if (input.lessonId !== undefined && input.lessonId !== null) {
+      await this.ensureLessonExists(assertValidId(input.lessonId, 'lessonId'));
+    }
+
+    const updated = await this.requireRepository().updateVocabulary(validId, input);
+    logger.info('Vocabulary updated', { vocabularyId: updated.id });
+    return updated;
   }
 
   async deleteVocabulary(vocabularyId: string): Promise<boolean> {
-    return this.requireRepository().deleteVocabulary(
-      assertValidId(vocabularyId, 'vocabularyId'),
-    );
+    const validId = assertValidId(vocabularyId, 'vocabularyId');
+    const deleted = await this.requireRepository().deleteVocabulary(validId);
+    if (deleted) {
+      logger.info('Vocabulary deleted', { vocabularyId: validId });
+    }
+    return deleted;
   }
 }

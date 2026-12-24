@@ -4,6 +4,7 @@ import {
   DEFAULT_USER_SETTINGS,
   DEVELOPMENT_SAMPLE_COURSES,
   DEVELOPMENT_SAMPLE_LESSONS,
+  DEVELOPMENT_SAMPLE_VOCABULARY,
 } from '../constants';
 import { runInTransaction } from './connection';
 import type { DatabaseClient } from './types';
@@ -131,6 +132,42 @@ export async function seedDevelopmentLessons(db: DatabaseClient): Promise<void> 
   );
 }
 
+/**
+ * Seeds realistic development vocabulary entries linked to starter languages and lessons.
+ * Idempotent via INSERT OR IGNORE so user edits are preserved.
+ */
+export async function seedDevelopmentVocabulary(db: DatabaseClient): Promise<void> {
+  const now = new Date().toISOString();
+
+  await runInTransaction(
+    db,
+    async () => {
+      for (const item of DEVELOPMENT_SAMPLE_VOCABULARY) {
+        await db.runAsync(
+          `INSERT OR IGNORE INTO ${DATABASE_TABLES.vocabulary} (
+            id, language_id, lesson_id, term, translation, pronunciation,
+            part_of_speech, example_sentence, example_translation,
+            difficulty_score, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+          item.id,
+          item.languageId,
+          item.lessonId,
+          item.term,
+          item.translation,
+          item.pronunciation,
+          item.partOfSpeech,
+          item.exampleSentence,
+          item.exampleTranslation,
+          item.difficultyScore,
+          now,
+          now,
+        );
+      }
+    },
+    'Seed development vocabulary',
+  );
+}
+
 export async function seedDefaultData(
   db: DatabaseClient,
   options: SeedOptions = {},
@@ -140,5 +177,6 @@ export async function seedDefaultData(
   if (options.includeSampleData ?? true) {
     await seedDevelopmentCourses(db);
     await seedDevelopmentLessons(db);
+    await seedDevelopmentVocabulary(db);
   }
 }

@@ -12,8 +12,10 @@ import type {
   ProgressStatus,
   UpdateCourseInput,
   UpdateLessonInput,
+  UpdateVocabularyInput,
   UpsertLearningProgressInput,
   Vocabulary,
+  VocabularyFilterOptions,
 } from '../models';
 
 export interface CourseService {
@@ -56,10 +58,22 @@ export interface LessonService {
 }
 
 export interface VocabularyService {
-  listVocabularyForLanguage(languageId: string): Promise<Vocabulary[]>;
+  listVocabularyForLanguage(
+    languageId: string,
+    options?: Omit<VocabularyFilterOptions, 'languageId'>,
+  ): Promise<Vocabulary[]>;
   listVocabularyForLesson(lessonId: string): Promise<Vocabulary[]>;
+  listAllVocabulary(options?: VocabularyFilterOptions): Promise<Vocabulary[]>;
+  discoverVocabulary(options?: VocabularyFilterOptions): Promise<Vocabulary[]>;
+  searchVocabulary(
+    query: string,
+    options?: Omit<VocabularyFilterOptions, 'searchQuery'>,
+  ): Promise<Vocabulary[]>;
   getVocabularyById(vocabularyId: string): Promise<Vocabulary | null>;
+  getVocabularyCount(options?: VocabularyFilterOptions): Promise<number>;
+  vocabularyExists(vocabularyId: string): Promise<boolean>;
   createVocabulary(input: CreateVocabularyInput): Promise<Vocabulary>;
+  updateVocabulary(vocabularyId: string, input: UpdateVocabularyInput): Promise<Vocabulary>;
   deleteVocabulary(vocabularyId: string): Promise<boolean>;
 }
 

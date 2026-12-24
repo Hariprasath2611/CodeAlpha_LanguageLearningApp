@@ -29,6 +29,7 @@ export {
   seedDefaultData,
   seedDevelopmentCourses,
   seedDevelopmentLessons,
+  seedDevelopmentVocabulary,
   seedProductionDefaults,
 } from './seed';
 export type { SeedOptions } from './seed';

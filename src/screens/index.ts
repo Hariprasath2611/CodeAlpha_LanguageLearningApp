@@ -4,3 +4,4 @@ export { HomeScreen } from './HomeScreen';
 export { LanguageSelectionScreen } from './LanguageSelectionScreen';
 export { LessonDetailsScreen } from './LessonDetailsScreen';
 export { LessonListScreen } from './LessonListScreen';
+export { VocabularyListScreen } from './VocabularyListScreen';

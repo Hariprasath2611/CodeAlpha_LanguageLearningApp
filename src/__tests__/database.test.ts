@@ -34,21 +34,22 @@ describe('SQLite Database Architecture', () => {
     const { health } = await initializeDatabase({ client: db });
 
     expect(health.initialized).toBe(true);
-    expect(health.schemaVersion).toBe(5);
-    expect(health.targetSchemaVersion).toBe(5);
+    expect(health.schemaVersion).toBe(6);
+    expect(health.targetSchemaVersion).toBe(6);
     expect(health.foreignKeysEnabled).toBe(true);
     expect(health.integrityOk).toBe(true);
     expect(health.missingTables).toEqual([]);
     for (const table of REQUIRED_DATABASE_TABLES) {
       expect(health.tables).toContain(table);
     }
-    expect(health.appliedMigrations).toHaveLength(5);
+    expect(health.appliedMigrations).toHaveLength(6);
     expect(health.appliedMigrations.map((m) => m.name)).toEqual([
       'initial_learning_schema',
       'add_course_active_status_and_indexes',
       'add_lesson_metadata_and_indexes',
       'add_vocabulary_indexes',
       'add_vocabulary_progress',
+      'add_user_preferences_and_accessibility',
     ]);
   });
 
@@ -113,7 +114,7 @@ describe('SQLite Database Architecture', () => {
     expect(settingsCount?.count).toBe(1);
   });
 
-  it('migrates an existing v1 database with course, lesson, and vocabulary rows to v5 without data loss', async () => {
+  it('migrates an existing v1 database with course, lesson, vocabulary, and settings rows to v6 without data loss', async () => {
     const v1Only = MIGRATIONS.filter((migration) => migration.version === 1);
     await db.execAsync('PRAGMA foreign_keys = ON;');
     await runMigrations(db, v1Only);
@@ -169,11 +170,16 @@ describe('SQLite Database Architecture', () => {
       now,
       now,
     );
+    await db.runAsync(
+      `INSERT INTO user_settings (id, selected_language_id, daily_goal_minutes, theme_preference, updated_at)
+       VALUES (1, 'lang-es', 25, 'dark', ?);`,
+      now,
+    );
 
     const result = await runMigrations(db, MIGRATIONS);
     expect(result.previousVersion).toBe(1);
-    expect(result.currentVersion).toBe(5);
-    expect(result.appliedCount).toBe(4);
+    expect(result.currentVersion).toBe(6);
+    expect(result.appliedCount).toBe(5);
 
     const migratedCourse = await db.getFirstAsync<{
       id: string;
@@ -218,9 +224,28 @@ describe('SQLite Database Architecture', () => {
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'vocabulary_progress';",
     );
     expect(vpTable?.name).toBe('vocabulary_progress');
+
+    const migratedSettings = await db.getFirstAsync<{
+      daily_goal_minutes: number;
+      theme_preference: string;
+      preferred_difficulty: string;
+      reminder_enabled: number;
+      text_scale_preference: string;
+    }>(
+      `SELECT daily_goal_minutes, theme_preference, preferred_difficulty,
+              reminder_enabled, text_scale_preference
+       FROM user_settings WHERE id = 1;`,
+    );
+    expect(migratedSettings).toEqual({
+      daily_goal_minutes: 25,
+      theme_preference: 'dark',
+      preferred_difficulty: 'beginner',
+      reminder_enabled: 0,
+      text_scale_preference: 'normal',
+    });
   });
 
-  it('upgrades a v4 database to v5 preserving all existing vocabulary rows', async () => {
+  it('upgrades a v4 database to v6 preserving all existing vocabulary rows', async () => {
     const throughV4 = MIGRATIONS.filter((migration) => migration.version <= 4);
     await db.execAsync('PRAGMA foreign_keys = ON;');
     await runMigrations(db, throughV4);
@@ -249,8 +274,8 @@ describe('SQLite Database Architecture', () => {
 
     const result = await runMigrations(db, MIGRATIONS);
     expect(result.previousVersion).toBe(4);
-    expect(result.currentVersion).toBe(5);
-    expect(result.appliedCount).toBe(1);
+    expect(result.currentVersion).toBe(6);
+    expect(result.appliedCount).toBe(2);
 
     const row = await db.getFirstAsync<{ id: string; term: string }>(
       'SELECT id, term FROM vocabulary WHERE id = ?;',
@@ -265,7 +290,7 @@ describe('SQLite Database Architecture', () => {
     const customMigrations: readonly DatabaseMigration[] = [
       ...MIGRATIONS,
       {
-        version: 6,
+        version: 7,
         name: 'add_language_region_note',
         async up(client) {
           await client.execAsync('ALTER TABLE languages ADD COLUMN region_note TEXT;');
@@ -274,13 +299,13 @@ describe('SQLite Database Architecture', () => {
     ];
 
     const summary = await runMigrations(db, customMigrations);
-    expect(summary.previousVersion).toBe(5);
-    expect(summary.currentVersion).toBe(6);
+    expect(summary.previousVersion).toBe(6);
+    expect(summary.currentVersion).toBe(7);
     expect(summary.appliedCount).toBe(1);
 
     const applied = await getAppliedMigrations(db);
-    expect(applied.map((item) => item.version)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(await getCurrentSchemaVersion(db)).toBe(6);
+    expect(applied.map((item) => item.version)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(await getCurrentSchemaVersion(db)).toBe(7);
   });
 
   it('rolls back a failing migration cleanly without advancing schema version', async () => {
@@ -289,7 +314,7 @@ describe('SQLite Database Architecture', () => {
     const brokenMigrations: readonly DatabaseMigration[] = [
       ...MIGRATIONS,
       {
-        version: 6,
+        version: 7,
         name: 'broken_migration',
         async up(client) {
           await client.execAsync('CREATE TABLE temp_should_rollback (id TEXT PRIMARY KEY);');
@@ -302,7 +327,7 @@ describe('SQLite Database Architecture', () => {
       code: 'MIGRATION_ERROR',
     });
 
-    expect(await getCurrentSchemaVersion(db)).toBe(5);
+    expect(await getCurrentSchemaVersion(db)).toBe(6);
     const table = await db.getFirstAsync<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'temp_should_rollback';",
     );

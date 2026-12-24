@@ -1,19 +1,40 @@
 import type {
   Course,
+  CourseFilterOptions,
   CreateCourseInput,
   CreateLessonInput,
   CreateVocabularyInput,
+  DifficultyLevel,
   LanguageProgressSummary,
   LearningProgress,
   Lesson,
+  UpdateCourseInput,
   UpsertLearningProgressInput,
   Vocabulary,
 } from '../models';
 
 export interface CourseService {
-  listCoursesForLanguage(languageId: string): Promise<Course[]>;
+  listCoursesForLanguage(
+    languageId: string,
+    options?: Pick<CourseFilterOptions, 'includeInactive'>,
+  ): Promise<Course[]>;
+  listAllCourses(options?: Pick<CourseFilterOptions, 'includeInactive'>): Promise<Course[]>;
+  listActiveCourses(languageId?: string): Promise<Course[]>;
+  listCoursesByLevel(
+    level: DifficultyLevel,
+    options?: Omit<CourseFilterOptions, 'level'>,
+  ): Promise<Course[]>;
+  searchCourses(
+    query: string,
+    options?: Omit<CourseFilterOptions, 'searchQuery'>,
+  ): Promise<Course[]>;
+  discoverCourses(options?: CourseFilterOptions): Promise<Course[]>;
   getCourseById(courseId: string): Promise<Course | null>;
+  courseExists(courseId: string): Promise<boolean>;
   createCourse(input: CreateCourseInput): Promise<Course>;
+  updateCourse(courseId: string, input: UpdateCourseInput): Promise<Course>;
+  activateCourse(courseId: string): Promise<Course>;
+  deactivateCourse(courseId: string): Promise<Course>;
   deleteCourse(courseId: string): Promise<boolean>;
 }
 

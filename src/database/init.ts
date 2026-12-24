@@ -77,7 +77,9 @@ async function runInitializationFlow(
   await runMigrations(db, migrations);
 
   if (!options.skipSeed) {
-    await seedDefaultData(db);
+    await seedDefaultData(db, {
+      includeSampleData: options.includeSampleData ?? true,
+    });
   }
 
   const health = await verifyDatabaseInitialization(db, targetVersion);

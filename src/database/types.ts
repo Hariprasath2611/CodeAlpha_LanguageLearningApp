@@ -45,5 +45,6 @@ export interface InitializeDatabaseOptions {
   readonly client?: DatabaseClient;
   readonly dbName?: string;
   readonly skipSeed?: boolean;
+  readonly includeSampleData?: boolean;
   readonly migrations?: readonly DatabaseMigration[];
 }

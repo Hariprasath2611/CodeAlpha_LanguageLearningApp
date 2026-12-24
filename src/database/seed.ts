@@ -1,12 +1,21 @@
-import { DATABASE_TABLES, DEFAULT_LANGUAGES, DEFAULT_USER_SETTINGS } from '../constants';
+import {
+  DATABASE_TABLES,
+  DEFAULT_LANGUAGES,
+  DEFAULT_USER_SETTINGS,
+  DEVELOPMENT_SAMPLE_COURSES,
+} from '../constants';
 import { runInTransaction } from './connection';
 import type { DatabaseClient } from './types';
 
+export interface SeedOptions {
+  readonly includeSampleData?: boolean;
+}
+
 /**
- * Seeds starter languages and the singleton user_settings row idempotently.
+ * Seeds essential production defaults (languages and singleton user_settings row) idempotently.
  * Uses INSERT OR IGNORE so existing user changes are never overwritten.
  */
-export async function seedDefaultData(db: DatabaseClient): Promise<void> {
+export async function seedProductionDefaults(db: DatabaseClient): Promise<void> {
   const now = new Date().toISOString();
 
   await runInTransaction(
@@ -46,6 +55,51 @@ export async function seedDefaultData(db: DatabaseClient): Promise<void> {
         now,
       );
     },
-    'Seed default data',
+    'Seed production defaults',
   );
+}
+
+/**
+ * Seeds realistic development sample courses across languages and difficulty levels.
+ * Kept separate from production defaults; idempotent via INSERT OR IGNORE.
+ */
+export async function seedDevelopmentCourses(db: DatabaseClient): Promise<void> {
+  const now = new Date().toISOString();
+
+  await runInTransaction(
+    db,
+    async () => {
+      for (const course of DEVELOPMENT_SAMPLE_COURSES) {
+        await db.runAsync(
+          `INSERT OR IGNORE INTO ${DATABASE_TABLES.courses} (
+            id, language_id, title, description, level, estimated_minutes,
+            is_published, is_active, sort_order, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+          course.id,
+          course.languageId,
+          course.title,
+          course.description,
+          course.level,
+          course.estimatedMinutes,
+          course.isPublished ? 1 : 0,
+          course.isActive ? 1 : 0,
+          course.sortOrder,
+          now,
+          now,
+        );
+      }
+    },
+    'Seed development courses',
+  );
+}
+
+export async function seedDefaultData(
+  db: DatabaseClient,
+  options: SeedOptions = {},
+): Promise<void> {
+  await seedProductionDefaults(db);
+
+  if (options.includeSampleData ?? true) {
+    await seedDevelopmentCourses(db);
+  }
 }

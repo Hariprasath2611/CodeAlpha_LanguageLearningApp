@@ -23,7 +23,12 @@ export {
   CREATE_V1_TABLES_SQL,
   MIGRATE_V2_COURSES_SQL,
 } from './schema';
-export { seedDefaultData } from './seed';
+export {
+  seedDefaultData,
+  seedDevelopmentCourses,
+  seedProductionDefaults,
+} from './seed';
+export type { SeedOptions } from './seed';
 export type {
   DatabaseClient,
   DatabaseHealthReport,

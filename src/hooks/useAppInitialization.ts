@@ -1,0 +1,69 @@
+import { useCallback, useEffect, useState } from 'react';
+
+import { initializeDatabase, type DatabaseHealthReport } from '../database';
+import {
+  SqliteLanguageRepository,
+  SqliteUserSettingsRepository,
+} from '../repositories';
+import { LanguageService } from '../services';
+import type { AsyncStatus } from '../types';
+import { getUserFriendlyErrorMessage, logger } from '../utils';
+
+export interface AppInitializationState {
+  readonly status: AsyncStatus;
+  readonly error: string | null;
+  readonly health: DatabaseHealthReport | null;
+  readonly languageService: LanguageService | null;
+  readonly retry: () => void;
+}
+
+export function useAppInitialization(): AppInitializationState {
+  const [status, setStatus] = useState<AsyncStatus>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [health, setHealth] = useState<DatabaseHealthReport | null>(null);
+  const [languageService, setLanguageService] = useState<LanguageService | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+
+    async function bootstrap(): Promise<void> {
+      setStatus('loading');
+      setError(null);
+
+      try {
+        const result = await initializeDatabase();
+        const languageRepo = new SqliteLanguageRepository(result.db);
+        const settingsRepo = new SqliteUserSettingsRepository(result.db);
+        const service = new LanguageService(languageRepo, settingsRepo);
+
+        if (!active) {
+          return;
+        }
+
+        setHealth(result.health);
+        setLanguageService(service);
+        setStatus('success');
+      } catch (err) {
+        logger.error('Application initialization failed', { error: err });
+        if (!active) {
+          return;
+        }
+        setError(getUserFriendlyErrorMessage(err));
+        setStatus('error');
+      }
+    }
+
+    void bootstrap();
+
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+
+  const retry = useCallback(() => {
+    setAttempt((prev) => prev + 1);
+  }, []);
+
+  return { status, error, health, languageService, retry };
+}

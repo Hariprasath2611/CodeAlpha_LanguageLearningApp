@@ -2,17 +2,42 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
+import { LoadingView } from '../components';
 import { COLORS } from '../constants';
+import type { DatabaseHealthReport } from '../database';
+import { useLanguageSelection } from '../hooks';
 import { HomeScreen, LanguageSelectionScreen } from '../screens';
+import type { LanguageService } from '../services';
 import type { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
-export function RootNavigator() {
+interface RootNavigatorProps {
+  readonly languageService: LanguageService;
+  readonly databaseHealth: DatabaseHealthReport | null;
+}
+
+export function RootNavigator({ languageService, databaseHealth }: RootNavigatorProps) {
+  const {
+    languages,
+    selectedLanguage,
+    isLoading,
+    hasLoaded,
+    isSaving,
+    error,
+    notice,
+    selectLanguage,
+    refresh,
+  } = useLanguageSelection(languageService);
+
+  if (!hasLoaded && isLoading) {
+    return <LoadingView message="Restoring your learning preferences..." />;
+  }
+
   return (
     <NavigationContainer>
       <Stack.Navigator
-        initialRouteName="LanguageSelection"
+        initialRouteName={selectedLanguage ? 'Home' : 'LanguageSelection'}
         screenOptions={{
           headerStyle: { backgroundColor: COLORS.surface },
           headerTintColor: COLORS.textPrimary,
@@ -20,16 +45,30 @@ export function RootNavigator() {
           contentStyle: { backgroundColor: COLORS.background },
         }}
       >
-        <Stack.Screen
-          name="LanguageSelection"
-          component={LanguageSelectionScreen}
-          options={{ title: 'Select Language' }}
-        />
-        <Stack.Screen
-          name="Home"
-          component={HomeScreen}
-          options={{ title: 'Language Learning' }}
-        />
+        <Stack.Screen name="LanguageSelection" options={{ title: 'Select Language' }}>
+          {({ navigation }) => (
+            <LanguageSelectionScreen
+              languages={languages}
+              selectedLanguage={selectedLanguage}
+              isLoading={isLoading}
+              isSaving={isSaving}
+              error={error}
+              notice={notice}
+              onSelectLanguage={selectLanguage}
+              onRefresh={refresh}
+              onContinue={() => navigation.navigate('Home')}
+            />
+          )}
+        </Stack.Screen>
+        <Stack.Screen name="Home" options={{ title: 'Language Learning' }}>
+          {({ navigation }) => (
+            <HomeScreen
+              selectedLanguage={selectedLanguage}
+              databaseHealth={databaseHealth}
+              onChangeLanguage={() => navigation.navigate('LanguageSelection')}
+            />
+          )}
+        </Stack.Screen>
       </Stack.Navigator>
     </NavigationContainer>
   );

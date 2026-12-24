@@ -1,5 +1,12 @@
-import type { LanguageDirection, ThemePreference } from '../models';
+import type { DifficultyLevel, LanguageDirection, ThemePreference } from '../models';
 import { ValidationError } from '../utils';
+
+const VALID_DIFFICULTY_LEVELS: readonly DifficultyLevel[] = [
+  'beginner',
+  'elementary',
+  'intermediate',
+  'advanced',
+];
 
 export function toBoolean(value: number | boolean): boolean {
   return value === 1 || value === true;
@@ -15,6 +22,34 @@ export function nowIso(): string {
 
 export function buildLanguageId(normalizedCode: string): string {
   return `lang-${normalizedCode}`;
+}
+
+export function buildCourseId(languageId: string, title: string): string {
+  const slug = title
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 36);
+  const safeLang = languageId.replace(/^lang-/, '').slice(0, 16);
+  return `course-${safeLang}-${slug || 'untitled'}`;
+}
+
+export function assertDifficultyLevel(value: unknown): DifficultyLevel {
+  if (
+    typeof value === 'string' &&
+    VALID_DIFFICULTY_LEVELS.includes(value as DifficultyLevel)
+  ) {
+    return value as DifficultyLevel;
+  }
+  throw new ValidationError(
+    `Invalid difficulty level "${String(value)}". Expected one of: ${VALID_DIFFICULTY_LEVELS.join(', ')}.`,
+    { fieldName: 'level', value },
+  );
+}
+
+export function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
 export function assertLanguageDirection(value: unknown): LanguageDirection {

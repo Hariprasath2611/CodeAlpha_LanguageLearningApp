@@ -176,13 +176,19 @@ describe('LanguageService and foundation services', () => {
 
     // Delegates cleanly when a repository implementation is supplied.
     const mockRepo: CourseRepository = {
-      getByLanguageId: jest.fn().mockResolvedValue([]),
-      getById: jest.fn().mockResolvedValue(null),
-      create: jest.fn(),
-      delete: jest.fn().mockResolvedValue(true),
+      createCourse: jest.fn(),
+      getCourseById: jest.fn().mockResolvedValue(null),
+      getCoursesByLanguage: jest.fn().mockResolvedValue([]),
+      getAllCourses: jest.fn().mockResolvedValue([]),
+      updateCourse: jest.fn(),
+      deleteCourse: jest.fn().mockResolvedValue(true),
+      getCoursesByLevel: jest.fn().mockResolvedValue([]),
+      getActiveCourses: jest.fn().mockResolvedValue([]),
+      searchCourses: jest.fn().mockResolvedValue([]),
+      courseExists: jest.fn().mockResolvedValue(false),
     };
     const wiredCourseService = new DefaultCourseService(mockRepo);
     expect(await wiredCourseService.listCoursesForLanguage('lang-es')).toEqual([]);
-    expect(mockRepo.getByLanguageId).toHaveBeenCalledWith('lang-es');
+    expect(mockRepo.getCoursesByLanguage).toHaveBeenCalledWith('lang-es');
   });
 });

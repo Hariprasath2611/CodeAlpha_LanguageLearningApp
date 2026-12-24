@@ -180,3 +180,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_learning_progress_unique_quiz
 CREATE INDEX IF NOT EXISTS idx_user_settings_selected_language
   ON ${DATABASE_TABLES.userSettings} (selected_language_id);
 `;
+
+export const MIGRATE_V2_COURSES_SQL = `
+ALTER TABLE ${DATABASE_TABLES.courses}
+  ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1));
+
+CREATE INDEX IF NOT EXISTS idx_courses_active_level_sort
+  ON ${DATABASE_TABLES.courses} (is_active, level, sort_order);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_courses_language_title_unique
+  ON ${DATABASE_TABLES.courses} (language_id, title COLLATE NOCASE);
+`;

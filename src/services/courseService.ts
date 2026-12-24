@@ -5,7 +5,7 @@ import type { CourseService } from './contracts';
 
 /**
  * Foundation service for course management.
- * Full SQLite repository implementation will be wired in subsequent days.
+ * Full management, filtering, search, and activation operations are completed in the next step.
  */
 export class DefaultCourseService implements CourseService {
   constructor(private readonly repository?: CourseRepository) {}
@@ -18,18 +18,18 @@ export class DefaultCourseService implements CourseService {
   }
 
   async listCoursesForLanguage(languageId: string): Promise<Course[]> {
-    return this.requireRepository().getByLanguageId(assertValidId(languageId, 'languageId'));
+    return this.requireRepository().getCoursesByLanguage(assertValidId(languageId, 'languageId'));
   }
 
   async getCourseById(courseId: string): Promise<Course | null> {
-    return this.requireRepository().getById(assertValidId(courseId, 'courseId'));
+    return this.requireRepository().getCourseById(assertValidId(courseId, 'courseId'));
   }
 
   async createCourse(input: CreateCourseInput): Promise<Course> {
-    return this.requireRepository().create(input);
+    return this.requireRepository().createCourse(input);
   }
 
   async deleteCourse(courseId: string): Promise<boolean> {
-    return this.requireRepository().delete(assertValidId(courseId, 'courseId'));
+    return this.requireRepository().deleteCourse(assertValidId(courseId, 'courseId'));
   }
 }

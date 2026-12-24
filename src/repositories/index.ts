@@ -1,7 +1,10 @@
 export {
+  assertDifficultyLevel,
   assertLanguageDirection,
   assertThemePreference,
+  buildCourseId,
   buildLanguageId,
+  escapeLikePattern,
   nowIso,
   toBoolean,
   toSqliteBoolean,
@@ -14,5 +17,6 @@ export type {
   UserSettingsRepository,
   VocabularyRepository,
 } from './contracts';
+export { SqliteCourseRepository } from './courseRepository';
 export { SqliteLanguageRepository } from './languageRepository';
 export { SqliteUserSettingsRepository } from './userSettingsRepository';

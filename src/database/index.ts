@@ -21,6 +21,7 @@ export {
   CREATE_SCHEMA_MIGRATIONS_TABLE_SQL,
   CREATE_V1_INDEXES_SQL,
   CREATE_V1_TABLES_SQL,
+  MIGRATE_V2_COURSES_SQL,
 } from './schema';
 export { seedDefaultData } from './seed';
 export type {

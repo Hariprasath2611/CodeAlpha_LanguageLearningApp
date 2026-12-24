@@ -1,4 +1,10 @@
-export type { Course, CreateCourseInput } from './course';
+export type {
+  Course,
+  CourseFilterOptions,
+  CourseLevel,
+  CreateCourseInput,
+  UpdateCourseInput,
+} from './course';
 export type {
   CreateLanguageInput,
   DifficultyLevel,

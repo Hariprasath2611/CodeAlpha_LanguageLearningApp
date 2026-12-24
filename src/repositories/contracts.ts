@@ -1,13 +1,16 @@
 import type {
   Course,
+  CourseFilterOptions,
   CreateCourseInput,
   CreateLanguageInput,
   CreateLessonInput,
   CreateVocabularyInput,
+  DifficultyLevel,
   Language,
   LanguageProgressSummary,
   LearningProgress,
   Lesson,
+  UpdateCourseInput,
   UpdateLanguageInput,
   UpdateUserSettingsInput,
   UpsertLearningProgressInput,
@@ -37,10 +40,22 @@ export interface UserSettingsRepository {
 }
 
 export interface CourseRepository {
-  getByLanguageId(languageId: string): Promise<Course[]>;
-  getById(id: string): Promise<Course | null>;
-  create(input: CreateCourseInput): Promise<Course>;
-  delete(id: string): Promise<boolean>;
+  createCourse(input: CreateCourseInput): Promise<Course>;
+  getCourseById(id: string): Promise<Course | null>;
+  getCoursesByLanguage(
+    languageId: string,
+    options?: Pick<CourseFilterOptions, 'includeInactive'>,
+  ): Promise<Course[]>;
+  getAllCourses(options?: Pick<CourseFilterOptions, 'includeInactive'>): Promise<Course[]>;
+  updateCourse(id: string, input: UpdateCourseInput): Promise<Course>;
+  deleteCourse(id: string): Promise<boolean>;
+  getCoursesByLevel(
+    level: DifficultyLevel,
+    options?: Omit<CourseFilterOptions, 'level'>,
+  ): Promise<Course[]>;
+  getActiveCourses(languageId?: string): Promise<Course[]>;
+  searchCourses(query: string, options?: Omit<CourseFilterOptions, 'searchQuery'>): Promise<Course[]>;
+  courseExists(id: string): Promise<boolean>;
 }
 
 export interface LessonRepository {

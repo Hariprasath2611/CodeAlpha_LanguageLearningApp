@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { Course, CourseLevel } from '../models';
 import type { CourseService } from '../services';
@@ -30,6 +30,8 @@ export function useCourseDiscovery(
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLevel, setSelectedLevel] = useState<CourseLevelFilter>('all');
+
+  const requestIdRef = useRef(0);
 
   const fetchCourses = useCallback(async () => {
     if (!languageId) {
@@ -75,17 +77,25 @@ export function useCourseDiscovery(
   }, [fetchCourses]);
 
   const refresh = useCallback(async () => {
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
     setIsLoading(true);
     setError(null);
 
     try {
       const result = await fetchCourses();
-      setCourses(result);
+      if (requestIdRef.current === requestId) {
+        setCourses(result);
+      }
     } catch (err) {
-      setError(getUserFriendlyErrorMessage(err));
+      if (requestIdRef.current === requestId) {
+        setError(getUserFriendlyErrorMessage(err));
+      }
     } finally {
-      setIsLoading(false);
-      setHasLoaded(true);
+      if (requestIdRef.current === requestId) {
+        setIsLoading(false);
+        setHasLoaded(true);
+      }
     }
   }, [fetchCourses]);
 

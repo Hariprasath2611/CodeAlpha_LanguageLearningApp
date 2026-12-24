@@ -62,6 +62,10 @@ export function useCourseLessons(
   const [error, setError] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
+    if (typeof courseId !== 'string' || courseId.trim().length === 0) {
+      return { fetchedLessons: [] as Lesson[], fetchedStatuses: {} as LessonStatusMap };
+    }
+
     const [fetchedLessons, fetchedStatuses] = await Promise.all([
       lessonService.listLessonsForCourse(courseId),
       loadStatusMap ? loadStatusMap() : Promise.resolve<LessonStatusMap>({}),

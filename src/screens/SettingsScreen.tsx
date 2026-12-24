@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -78,6 +79,7 @@ export function SettingsScreen({
     feedback,
     updateSettings,
     resetPreferences,
+    clearFeedback,
     refresh,
   } = usePreferences();
 
@@ -103,20 +105,27 @@ export function SettingsScreen({
   }
 
   const handleConfirmReset = () => {
-    Alert.alert(
-      'Reset Preferences',
-      'Restore theme, text size, difficulty, daily goal, reminders, notifications, and sound preferences to their defaults? Your selected language and learning progress will be kept.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reset',
-          style: 'destructive',
-          onPress: () => {
-            void resetPreferences({ preserveSelectedLanguage: true });
-          },
+    const message =
+      'Restore theme, text size, difficulty, daily goal, reminders, notifications, and sound preferences to their defaults? Your selected language and learning progress will be kept.';
+
+    if (Platform.OS === 'web') {
+      const maybeConfirm = (globalThis as { confirm?: (msg: string) => boolean }).confirm;
+      if (typeof maybeConfirm === 'function' && maybeConfirm(message)) {
+        void resetPreferences({ preserveSelectedLanguage: true });
+      }
+      return;
+    }
+
+    Alert.alert('Reset Preferences', message, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Reset',
+        style: 'destructive',
+        onPress: () => {
+          void resetPreferences({ preserveSelectedLanguage: true });
         },
-      ],
-    );
+      },
+    ]);
   };
 
   return (
@@ -125,9 +134,11 @@ export function SettingsScreen({
       contentContainerStyle={styles.content}
     >
       {feedback ? (
-        <View
+        <Pressable
           style={[styles.feedbackBanner, { backgroundColor: colors.successLight }]}
-          accessibilityRole="alert"
+          onPress={clearFeedback}
+          accessibilityRole="button"
+          accessibilityLabel={`${feedback} Tap to dismiss.`}
           accessibilityLiveRegion="polite"
         >
           <Text
@@ -138,7 +149,7 @@ export function SettingsScreen({
           >
             {feedback}
           </Text>
-        </View>
+        </Pressable>
       ) : null}
 
       {error ? (

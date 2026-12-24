@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text } from 'react-native';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -112,6 +112,15 @@ function LessonDetailsRouteContainer({
   const [vocabularyCount, setVocabularyCount] = useState<number>(0);
   const [isUpdating, setIsUpdating] = useState(false);
   const [progressError, setProgressError] = useState<string | null>(null);
+  const updatingRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!courseId.trim() || !lessonId.trim()) {
@@ -167,9 +176,10 @@ function LessonDetailsRouteContainer({
 
   const handleMarkCompleted = useCallback(
     async (lesson: Lesson) => {
-      if (!languageId || isUpdating) {
+      if (!languageId || updatingRef.current) {
         return;
       }
+      updatingRef.current = true;
       setIsUpdating(true);
       setProgressError(null);
       try {
@@ -178,19 +188,26 @@ function LessonDetailsRouteContainer({
           lesson.courseId,
           lesson.id,
         );
-        setStatus(updated.status);
+        if (mountedRef.current) {
+          setStatus(updated.status);
+        }
       } catch (err) {
         logger.error('Failed to mark lesson completed', {
           courseId: lesson.courseId,
           lessonId: lesson.id,
           error: err,
         });
-        setProgressError(getUserFriendlyErrorMessage(err));
+        if (mountedRef.current) {
+          setProgressError(getUserFriendlyErrorMessage(err));
+        }
       } finally {
-        setIsUpdating(false);
+        updatingRef.current = false;
+        if (mountedRef.current) {
+          setIsUpdating(false);
+        }
       }
     },
-    [isUpdating, languageId, learningProgressService],
+    [languageId, learningProgressService],
   );
 
   return (

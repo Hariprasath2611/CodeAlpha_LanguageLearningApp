@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { PartOfSpeech, Vocabulary } from '../models';
 import type { VocabularyService } from '../services';
@@ -32,6 +32,7 @@ export function useVocabulary(
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPartOfSpeech, setSelectedPartOfSpeech] =
     useState<PartOfSpeechFilter>('all');
+  const requestIdRef = useRef(0);
 
   const fetchVocabulary = useCallback(async () => {
     if (!lessonId && !languageId) {
@@ -78,17 +79,25 @@ export function useVocabulary(
   }, [fetchVocabulary]);
 
   const refresh = useCallback(async () => {
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
     setIsLoading(true);
     setError(null);
 
     try {
       const result = await fetchVocabulary();
-      setItems(result);
+      if (requestIdRef.current === requestId) {
+        setItems(result);
+      }
     } catch (err) {
-      setError(getUserFriendlyErrorMessage(err));
+      if (requestIdRef.current === requestId) {
+        setError(getUserFriendlyErrorMessage(err));
+      }
     } finally {
-      setIsLoading(false);
-      setHasLoaded(true);
+      if (requestIdRef.current === requestId) {
+        setIsLoading(false);
+        setHasLoaded(true);
+      }
     }
   }, [fetchVocabulary]);
 

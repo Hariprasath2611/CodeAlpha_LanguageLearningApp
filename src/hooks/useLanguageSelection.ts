@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { Language } from '../models';
 import type { LanguageService } from '../services';
@@ -25,6 +25,15 @@ export function useLanguageSelection(languageService: LanguageService): Language
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const savingRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const fetchSelectionState = useCallback(async () => {
     const [availableLanguages, resolution] = await Promise.all([
@@ -76,6 +85,9 @@ export function useLanguageSelection(languageService: LanguageService): Language
 
     try {
       const { availableLanguages, resolution } = await fetchSelectionState();
+      if (!mountedRef.current) {
+        return;
+      }
       setLanguages(availableLanguages);
       setSelectedLanguage(resolution.language);
       setNotice(
@@ -84,45 +96,71 @@ export function useLanguageSelection(languageService: LanguageService): Language
           : null,
       );
     } catch (err) {
-      setError(getUserFriendlyErrorMessage(err));
+      if (mountedRef.current) {
+        setError(getUserFriendlyErrorMessage(err));
+      }
     } finally {
-      setIsLoading(false);
-      setHasLoaded(true);
+      if (mountedRef.current) {
+        setIsLoading(false);
+        setHasLoaded(true);
+      }
     }
   }, [fetchSelectionState]);
 
   const selectLanguage = useCallback(
     async (languageId: string): Promise<Language | null> => {
+      if (savingRef.current) {
+        return null;
+      }
+      savingRef.current = true;
       setIsSaving(true);
       setError(null);
       setNotice(null);
 
       try {
         const selected = await languageService.selectLanguage(languageId);
-        setSelectedLanguage(selected);
+        if (mountedRef.current) {
+          setSelectedLanguage(selected);
+        }
         return selected;
       } catch (err) {
-        setError(getUserFriendlyErrorMessage(err));
+        if (mountedRef.current) {
+          setError(getUserFriendlyErrorMessage(err));
+        }
         return null;
       } finally {
-        setIsSaving(false);
+        savingRef.current = false;
+        if (mountedRef.current) {
+          setIsSaving(false);
+        }
       }
     },
     [languageService],
   );
 
   const clearSelection = useCallback(async () => {
+    if (savingRef.current) {
+      return;
+    }
+    savingRef.current = true;
     setIsSaving(true);
     setError(null);
     setNotice(null);
 
     try {
       await languageService.clearSelectedLanguage();
-      setSelectedLanguage(null);
+      if (mountedRef.current) {
+        setSelectedLanguage(null);
+      }
     } catch (err) {
-      setError(getUserFriendlyErrorMessage(err));
+      if (mountedRef.current) {
+        setError(getUserFriendlyErrorMessage(err));
+      }
     } finally {
-      setIsSaving(false);
+      savingRef.current = false;
+      if (mountedRef.current) {
+        setIsSaving(false);
+      }
     }
   }, [languageService]);
 

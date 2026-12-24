@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -50,17 +50,29 @@ export function LessonDetailsScreen({
   const [nextLesson, setNextLesson] = useState<Lesson | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const mountedRef = useRef(true);
   const hasValidLessonId = typeof lessonId === 'string' && lessonId.trim().length > 0;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const loadLessonData = useCallback(async () => {
     if (!hasValidLessonId) {
-      setLesson(null);
-      setIsLoading(false);
+      if (mountedRef.current) {
+        setLesson(null);
+        setIsLoading(false);
+      }
       return;
     }
 
-    setIsLoading(true);
-    setError(null);
+    if (mountedRef.current) {
+      setIsLoading(true);
+      setError(null);
+    }
 
     try {
       const [fetchedLesson, fetchedPrevious, fetchedNext] = await Promise.all([
@@ -68,13 +80,19 @@ export function LessonDetailsScreen({
         lessonService.getPreviousLesson(lessonId),
         lessonService.getNextLesson(lessonId),
       ]);
-      setLesson(fetchedLesson);
-      setPreviousLesson(fetchedPrevious);
-      setNextLesson(fetchedNext);
+      if (mountedRef.current) {
+        setLesson(fetchedLesson);
+        setPreviousLesson(fetchedPrevious);
+        setNextLesson(fetchedNext);
+      }
     } catch (err) {
-      setError(getUserFriendlyErrorMessage(err));
+      if (mountedRef.current) {
+        setError(getUserFriendlyErrorMessage(err));
+      }
     } finally {
-      setIsLoading(false);
+      if (mountedRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [hasValidLessonId, lessonId, lessonService]);
 

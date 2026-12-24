@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { Lesson, ProgressStatus } from '../models';
 import type { LessonService } from '../services';
@@ -60,6 +60,15 @@ export function useCourseLessons(
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const fetchData = useCallback(async () => {
     if (typeof courseId !== 'string' || courseId.trim().length === 0) {
@@ -74,11 +83,12 @@ export function useCourseLessons(
   }, [courseId, lessonService, loadStatusMap]);
 
   useEffect(() => {
-    let active = true;
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
 
     fetchData()
       .then(({ fetchedLessons, fetchedStatuses }) => {
-        if (!active) {
+        if (!mountedRef.current || requestIdRef.current !== requestId) {
           return;
         }
         setLessons(fetchedLessons);
@@ -86,37 +96,43 @@ export function useCourseLessons(
         setError(null);
       })
       .catch((err: unknown) => {
-        if (!active) {
+        if (!mountedRef.current || requestIdRef.current !== requestId) {
           return;
         }
         setError(getUserFriendlyErrorMessage(err));
       })
       .finally(() => {
-        if (!active) {
+        if (!mountedRef.current || requestIdRef.current !== requestId) {
           return;
         }
         setIsLoading(false);
         setHasLoaded(true);
       });
-
-    return () => {
-      active = false;
-    };
   }, [fetchData]);
 
   const refresh = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
+    if (mountedRef.current) {
+      setIsLoading(true);
+      setError(null);
+    }
 
     try {
       const { fetchedLessons, fetchedStatuses } = await fetchData();
-      setLessons(fetchedLessons);
-      setStatusMap(fetchedStatuses);
+      if (mountedRef.current && requestIdRef.current === requestId) {
+        setLessons(fetchedLessons);
+        setStatusMap(fetchedStatuses);
+      }
     } catch (err) {
-      setError(getUserFriendlyErrorMessage(err));
+      if (mountedRef.current && requestIdRef.current === requestId) {
+        setError(getUserFriendlyErrorMessage(err));
+      }
     } finally {
-      setIsLoading(false);
-      setHasLoaded(true);
+      if (mountedRef.current && requestIdRef.current === requestId) {
+        setIsLoading(false);
+        setHasLoaded(true);
+      }
     }
   }, [fetchData]);
 

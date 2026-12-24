@@ -32,6 +32,14 @@ export function useCourseDiscovery(
   const [selectedLevel, setSelectedLevel] = useState<CourseLevelFilter>('all');
 
   const requestIdRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const fetchCourses = useCallback(async () => {
     if (!languageId) {
@@ -47,52 +55,51 @@ export function useCourseDiscovery(
   }, [courseService, languageId, searchQuery, selectedLevel]);
 
   useEffect(() => {
-    let active = true;
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
 
     fetchCourses()
       .then((result) => {
-        if (!active) {
+        if (!mountedRef.current || requestIdRef.current !== requestId) {
           return;
         }
         setCourses(result);
         setError(null);
       })
       .catch((err: unknown) => {
-        if (!active) {
+        if (!mountedRef.current || requestIdRef.current !== requestId) {
           return;
         }
         setError(getUserFriendlyErrorMessage(err));
       })
       .finally(() => {
-        if (!active) {
+        if (!mountedRef.current || requestIdRef.current !== requestId) {
           return;
         }
         setIsLoading(false);
         setHasLoaded(true);
       });
-
-    return () => {
-      active = false;
-    };
   }, [fetchCourses]);
 
   const refresh = useCallback(async () => {
     const requestId = requestIdRef.current + 1;
     requestIdRef.current = requestId;
-    setIsLoading(true);
-    setError(null);
+    if (mountedRef.current) {
+      setIsLoading(true);
+      setError(null);
+    }
 
     try {
       const result = await fetchCourses();
-      if (requestIdRef.current === requestId) {
+      if (mountedRef.current && requestIdRef.current === requestId) {
         setCourses(result);
       }
     } catch (err) {
-      if (requestIdRef.current === requestId) {
+      if (mountedRef.current && requestIdRef.current === requestId) {
         setError(getUserFriendlyErrorMessage(err));
       }
     } finally {
-      if (requestIdRef.current === requestId) {
+      if (mountedRef.current && requestIdRef.current === requestId) {
         setIsLoading(false);
         setHasLoaded(true);
       }

@@ -116,6 +116,11 @@ export class DefaultLearningProgressService implements LearningProgressService {
     const existing = await repo.getByLesson(validCourseId, validLessonId);
     const timestamp = new Date().toISOString();
 
+    const safeTimeDelta =
+      Number.isFinite(timeSpentSeconds) && timeSpentSeconds > 0
+        ? Math.floor(timeSpentSeconds)
+        : 0;
+
     return repo.upsert({
       languageId: validLanguageId,
       courseId: validCourseId,
@@ -123,7 +128,7 @@ export class DefaultLearningProgressService implements LearningProgressService {
       status: 'completed',
       score: existing?.score ?? null,
       attempts: Math.max(1, existing?.attempts ?? 1),
-      timeSpentSeconds: (existing?.timeSpentSeconds ?? 0) + Math.max(0, timeSpentSeconds),
+      timeSpentSeconds: (existing?.timeSpentSeconds ?? 0) + safeTimeDelta,
       lastStudiedAt: timestamp,
       completedAt: existing?.completedAt ?? timestamp,
     });

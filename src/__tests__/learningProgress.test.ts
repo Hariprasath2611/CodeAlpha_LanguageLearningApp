@@ -202,6 +202,44 @@ describe('Learning progress tracking and lesson completion', () => {
     }
   });
 
+  it('sanitizes non-finite, negative, and fractional time deltas on lesson completion', async () => {
+    const initial = await progressService.markLessonCompleted(
+      'lang-es',
+      'course-es-foundations',
+      'lesson-es-1-greetings',
+      Number.NaN,
+    );
+    expect(initial.timeSpentSeconds).toBe(0);
+    expect(initial.status).toBe('completed');
+
+    const afterInfinity = await progressService.markLessonCompleted(
+      'lang-es',
+      'course-es-foundations',
+      'lesson-es-1-greetings',
+      Number.POSITIVE_INFINITY,
+    );
+    expect(afterInfinity.timeSpentSeconds).toBe(0);
+    expect(afterInfinity.completedAt).toBe(initial.completedAt);
+
+    const afterNegative = await progressService.markLessonCompleted(
+      'lang-es',
+      'course-es-foundations',
+      'lesson-es-1-greetings',
+      -45,
+    );
+    expect(afterNegative.timeSpentSeconds).toBe(0);
+
+    const afterFraction = await progressService.markLessonCompleted(
+      'lang-es',
+      'course-es-foundations',
+      'lesson-es-1-greetings',
+      42.9,
+    );
+    expect(afterFraction.timeSpentSeconds).toBe(42);
+    expect(afterFraction.completedAt).toBe(initial.completedAt);
+    expect(afterFraction.attempts).toBe(1);
+  });
+
   it('throws NotImplementedError when no repository is wired', async () => {
     const unwired = new DefaultLearningProgressService();
     await expect(unwired.getCourseProgress('course-es-foundations')).rejects.toBeInstanceOf(

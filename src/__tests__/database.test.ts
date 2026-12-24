@@ -1,6 +1,7 @@
 import {
   DEFAULT_LANGUAGES,
   DEVELOPMENT_SAMPLE_COURSES,
+  DEVELOPMENT_SAMPLE_LESSONS,
   REQUIRED_DATABASE_TABLES,
 } from '../constants';
 import {
@@ -32,22 +33,23 @@ describe('SQLite Database Architecture', () => {
     const { health } = await initializeDatabase({ client: db });
 
     expect(health.initialized).toBe(true);
-    expect(health.schemaVersion).toBe(2);
-    expect(health.targetSchemaVersion).toBe(2);
+    expect(health.schemaVersion).toBe(3);
+    expect(health.targetSchemaVersion).toBe(3);
     expect(health.foreignKeysEnabled).toBe(true);
     expect(health.integrityOk).toBe(true);
     expect(health.missingTables).toEqual([]);
     for (const table of REQUIRED_DATABASE_TABLES) {
       expect(health.tables).toContain(table);
     }
-    expect(health.appliedMigrations).toHaveLength(2);
+    expect(health.appliedMigrations).toHaveLength(3);
     expect(health.appliedMigrations.map((m) => m.name)).toEqual([
       'initial_learning_schema',
       'add_course_active_status_and_indexes',
+      'add_lesson_metadata_and_indexes',
     ]);
   });
 
-  it('creates expected indexes including v2 course indexes and learning_progress unique indexes', async () => {
+  it('creates expected indexes including v2 course and v3 lesson indexes', async () => {
     await initializeDatabase({ client: db });
 
     const rows = await db.getAllAsync<{ name: string }>(
@@ -62,6 +64,8 @@ describe('SQLite Database Architecture', () => {
         'idx_courses_active_level_sort',
         'idx_courses_language_title_unique',
         'idx_lessons_course_sort',
+        'idx_lessons_course_number',
+        'idx_lessons_course_title_unique',
         'idx_vocabulary_language_lesson',
         'idx_vocabulary_term',
         'idx_quizzes_course_lesson',
@@ -76,7 +80,7 @@ describe('SQLite Database Architecture', () => {
     );
   });
 
-  it('seeds default languages, user settings, and sample courses idempotently across repeated init calls', async () => {
+  it('seeds default languages, settings, sample courses, and lessons idempotently', async () => {
     await initializeDatabase({ client: db });
     await initializeDatabase({ client: db });
 
@@ -86,16 +90,20 @@ describe('SQLite Database Architecture', () => {
     const courseCount = await db.getFirstAsync<{ count: number }>(
       'SELECT COUNT(*) AS count FROM courses;',
     );
+    const lessonCount = await db.getFirstAsync<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM lessons;',
+    );
     const settingsCount = await db.getFirstAsync<{ count: number }>(
       'SELECT COUNT(*) AS count FROM user_settings;',
     );
 
     expect(languageCount?.count).toBe(DEFAULT_LANGUAGES.length);
     expect(courseCount?.count).toBe(DEVELOPMENT_SAMPLE_COURSES.length);
+    expect(lessonCount?.count).toBe(DEVELOPMENT_SAMPLE_LESSONS.length);
     expect(settingsCount?.count).toBe(1);
   });
 
-  it('migrates an existing v1 database with course rows to v2 without data loss', async () => {
+  it('migrates an existing v1 database with course rows through v2 and v3 without data loss', async () => {
     const v1Only = MIGRATIONS.filter((migration) => migration.version === 1);
     await db.execAsync('PRAGMA foreign_keys = ON;');
     await runMigrations(db, v1Only);
@@ -125,21 +133,53 @@ describe('SQLite Database Architecture', () => {
       now,
       now,
     );
+    await db.runAsync(
+      `INSERT INTO lessons (id, course_id, title, summary, content, lesson_type, estimated_minutes, sort_order, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      'lesson-legacy-1',
+      'course-legacy-1',
+      'Legacy Greetings',
+      'Created on schema v1',
+      'Hola!',
+      'vocabulary',
+      15,
+      0,
+      now,
+      now,
+    );
 
     const result = await runMigrations(db, MIGRATIONS);
     expect(result.previousVersion).toBe(1);
-    expect(result.currentVersion).toBe(2);
-    expect(result.appliedCount).toBe(1);
+    expect(result.currentVersion).toBe(3);
+    expect(result.appliedCount).toBe(2);
 
-    const migratedRow = await db.getFirstAsync<{
+    const migratedCourse = await db.getFirstAsync<{
       id: string;
       title: string;
       is_active: number;
     }>('SELECT id, title, is_active FROM courses WHERE id = ?;', 'course-legacy-1');
-    expect(migratedRow).toEqual({
+    expect(migratedCourse).toEqual({
       id: 'course-legacy-1',
       title: 'Legacy Spanish Course',
       is_active: 1,
+    });
+
+    const migratedLesson = await db.getFirstAsync<{
+      id: string;
+      title: string;
+      lesson_number: number;
+      difficulty_level: string;
+      is_published: number;
+    }>(
+      'SELECT id, title, lesson_number, difficulty_level, is_published FROM lessons WHERE id = ?;',
+      'lesson-legacy-1',
+    );
+    expect(migratedLesson).toEqual({
+      id: 'lesson-legacy-1',
+      title: 'Legacy Greetings',
+      lesson_number: 1,
+      difficulty_level: 'beginner',
+      is_published: 1,
     });
   });
 
@@ -149,7 +189,7 @@ describe('SQLite Database Architecture', () => {
     const customMigrations: readonly DatabaseMigration[] = [
       ...MIGRATIONS,
       {
-        version: 3,
+        version: 4,
         name: 'add_language_region_note',
         async up(client) {
           await client.execAsync('ALTER TABLE languages ADD COLUMN region_note TEXT;');
@@ -158,13 +198,13 @@ describe('SQLite Database Architecture', () => {
     ];
 
     const summary = await runMigrations(db, customMigrations);
-    expect(summary.previousVersion).toBe(2);
-    expect(summary.currentVersion).toBe(3);
+    expect(summary.previousVersion).toBe(3);
+    expect(summary.currentVersion).toBe(4);
     expect(summary.appliedCount).toBe(1);
 
     const applied = await getAppliedMigrations(db);
-    expect(applied.map((item) => item.version)).toEqual([1, 2, 3]);
-    expect(await getCurrentSchemaVersion(db)).toBe(3);
+    expect(applied.map((item) => item.version)).toEqual([1, 2, 3, 4]);
+    expect(await getCurrentSchemaVersion(db)).toBe(4);
   });
 
   it('rolls back a failing migration cleanly without advancing schema version', async () => {
@@ -173,7 +213,7 @@ describe('SQLite Database Architecture', () => {
     const brokenMigrations: readonly DatabaseMigration[] = [
       ...MIGRATIONS,
       {
-        version: 3,
+        version: 4,
         name: 'broken_migration',
         async up(client) {
           await client.execAsync('CREATE TABLE temp_should_rollback (id TEXT PRIMARY KEY);');
@@ -186,7 +226,7 @@ describe('SQLite Database Architecture', () => {
       code: 'MIGRATION_ERROR',
     });
 
-    expect(await getCurrentSchemaVersion(db)).toBe(2);
+    expect(await getCurrentSchemaVersion(db)).toBe(3);
     const table = await db.getFirstAsync<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'temp_should_rollback';",
     );
@@ -323,7 +363,6 @@ describe('SQLite Database Architecture', () => {
       now,
     );
 
-    // Deleting lesson sets optional vocabulary.lesson_id & quizzes.lesson_id to NULL.
     await db.runAsync('DELETE FROM lessons WHERE id = ?;', 'lesson-es-1');
     const vocabAfterLessonDelete = await db.getFirstAsync<{ lesson_id: string | null }>(
       'SELECT lesson_id FROM vocabulary WHERE id = ?;',
@@ -336,7 +375,6 @@ describe('SQLite Database Architecture', () => {
     expect(vocabAfterLessonDelete?.lesson_id).toBeNull();
     expect(quizAfterLessonDelete?.lesson_id).toBeNull();
 
-    // Deleting language cascades to dependent rows and clears user_settings.selected_language_id.
     await db.runAsync('DELETE FROM languages WHERE id = ?;', 'lang-es');
     const remainingCourses = await db.getFirstAsync<{ count: number }>(
       'SELECT COUNT(*) AS count FROM courses;',

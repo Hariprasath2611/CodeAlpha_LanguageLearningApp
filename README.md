@@ -2,22 +2,23 @@
 
 Project 4 of the **CodeAlpha App Development Internship** — a production-oriented mobile language learning application built with **React Native**, **Expo (SDK 58)**, **TypeScript (strict mode)**, **React Navigation**, and **Expo SQLite**.
 
-## Day 16 Foundation
+## Day 16 — Foundation, Architecture & Database
+- Layered architecture (`components`, `screens`, `navigation`, `services`, `database`, `models`, `repositories`, `hooks`, `constants`, `utils`, `types`, `assets`)
+- Strongly typed domain models, versioned SQLite schema (`PRAGMA user_version` + `schema_migrations`), FK enforcement, transactional migrations, and integrity checks
+- `SqliteLanguageRepository`, `SqliteUserSettingsRepository`, `LanguageService`, error boundary, and validation helpers
 
-- Clean layered architecture (`components`, `screens`, `navigation`, `services`, `database`, `models`, `repositories`, `hooks`, `constants`, `utils`, `types`, `assets`)
-- Strongly typed domain models for `Language`, `Course`, `Lesson`, `Vocabulary`, `Quiz`, `QuizQuestion`, `LearningProgress`, and `UserSettings`
-- Versioned SQLite schema (`PRAGMA user_version` + `schema_migrations` audit table) with foreign-key enforcement, CHECK constraints, indexes, safe transactional migrations, and integrity verification
-- Repository-based parameterized SQL data access (`SqliteLanguageRepository`, `SqliteUserSettingsRepository`)
-- Persistent language selection service (`LanguageService`) with automatic recovery from missing/inactive stored selections
-- Centralized error hierarchy, input validation, React `ErrorBoundary`, and loading/empty/error UI states
+## Day 17 — Course Management & Course Discovery
+- Migration v2 (`add_course_active_status_and_indexes`): `courses.is_active`, active/level/sort index, and case-insensitive unique `(language_id, title)` constraint
+- `SqliteCourseRepository` (10 operations) and `DefaultCourseService` with language/level/search discovery and activation/deactivation
+- 18 idempotent sample courses across 6 languages and beginner/intermediate/advanced levels
+- `CourseDiscoveryScreen`, `CourseDetailsScreen`, `CourseCard`, `CourseFilterBar`, and `useCourseDiscovery`
 
-## Day 17 Course Management & Discovery
-
-- **Schema migration v2 (`add_course_active_status_and_indexes`)**: Adds `courses.is_active`, active/level/sort index, and case-insensitive unique `(language_id, title)` constraint while preserving existing v1 course rows
-- **`SqliteCourseRepository`**: Implements `createCourse`, `getCourseById`, `getCoursesByLanguage`, `getAllCourses`, `updateCourse`, `deleteCourse`, `getCoursesByLevel`, `getActiveCourses`, `searchCourses`, and `courseExists` with parameterized SQL, wildcard escaping, validation, and transaction safety
-- **`DefaultCourseService`**: Full course CRUD, language verification, difficulty & language filtering, text search, combined discovery, activation/deactivation, and empty-result handling
-- **Development Sample Data**: 18 idempotent sample courses across 6 languages and beginner/intermediate/advanced levels, cleanly separated from production defaults (`includeSampleData`)
-- **Course Discovery UI & Navigation**: `CourseDiscoveryScreen`, `CourseDetailsScreen`, `CourseCard`, `CourseFilterBar`, and `useCourseDiscovery` wired into React Navigation and `HomeScreen`
+## Day 18 — Lesson Management & Lesson Learning Flow
+- Migration v3 (`add_lesson_metadata_and_indexes`): `lessons.lesson_number`, `difficulty_level`, `is_published`, ordering index, and case-insensitive unique `(course_id, title)` constraint
+- `SqliteLessonRepository` (11 operations including `getNextLesson`, `getPreviousLesson`, `getLessonCount`, and transactional `reorderLessons`) and `DefaultLessonService`
+- 21 structured development sample lessons linked to starter courses (`includeSampleData` opt-out supported)
+- `SqliteLearningProgressRepository` and `DefaultLearningProgressService` reusing the existing `learning_progress` table (`not_started` → `in_progress` → `completed`, timestamps, course summary, and resume-from-last-completed logic)
+- Complete navigation flow: `Home` → `CourseDiscovery` → `CourseDetails` → `LessonList` → `LessonDetails` (Previous/Next + Mark as Completed + Resume Learning)
 
 ## Scripts
 
@@ -29,3 +30,4 @@ npm run typecheck  # TypeScript strict type checking
 npm run lint       # ESLint verification
 npm test           # Run automated Jest test suite
 ```
+

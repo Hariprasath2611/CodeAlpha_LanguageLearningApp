@@ -12,8 +12,9 @@ import {
   ErrorStateView,
   LanguageCard,
   LoadingView,
+  usePreferences,
 } from '../components';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../constants';
+import { MIN_TOUCH_TARGET, RADII, SPACING, TYPOGRAPHY } from '../constants';
 import type { Language } from '../models';
 
 interface LanguageSelectionScreenProps {
@@ -39,6 +40,8 @@ export function LanguageSelectionScreen({
   onRefresh,
   onContinue,
 }: LanguageSelectionScreenProps) {
+  const { colors, scaleFont } = usePreferences();
+
   if (isLoading) {
     return <LoadingView message="Loading available languages..." />;
   }
@@ -69,24 +72,61 @@ export function LanguageSelectionScreen({
     );
   }
 
+  const canContinue = Boolean(selectedLanguage) && !isSaving;
+
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
-        <Text style={styles.title}>Choose a language to learn</Text>
-        <Text style={styles.subtitle}>
+        <Text
+          style={[
+            styles.title,
+            { color: colors.textPrimary, fontSize: scaleFont(TYPOGRAPHY.title.fontSize) },
+          ]}
+          accessibilityRole="header"
+        >
+          Choose a language to learn
+        </Text>
+        <Text
+          style={[
+            styles.subtitle,
+            { color: colors.textSecondary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+          ]}
+        >
           Your selection is saved locally and restored automatically when you reopen the app.
         </Text>
       </View>
 
       {notice ? (
-        <View style={styles.noticeBanner} accessibilityRole="alert">
-          <Text style={styles.noticeText}>{notice}</Text>
+        <View
+          style={[styles.banner, { backgroundColor: colors.warningLight }]}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+        >
+          <Text
+            style={[
+              styles.bannerText,
+              { color: colors.warning, fontSize: scaleFont(TYPOGRAPHY.caption.fontSize) },
+            ]}
+          >
+            {notice}
+          </Text>
         </View>
       ) : null}
 
       {error ? (
-        <View style={styles.errorBanner} accessibilityRole="alert">
-          <Text style={styles.errorText}>{error}</Text>
+        <View
+          style={[styles.banner, { backgroundColor: colors.errorLight }]}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="assertive"
+        >
+          <Text
+            style={[
+              styles.bannerText,
+              { color: colors.error, fontSize: scaleFont(TYPOGRAPHY.caption.fontSize) },
+            ]}
+          >
+            {error}
+          </Text>
         </View>
       ) : null}
 
@@ -94,6 +134,7 @@ export function LanguageSelectionScreen({
         data={languages}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
+        accessibilityRole="radiogroup"
         renderItem={({ item }) => (
           <LanguageCard
             language={item}
@@ -106,17 +147,36 @@ export function LanguageSelectionScreen({
         )}
       />
 
-      <View style={styles.footer}>
+      <View
+        style={[
+          styles.footer,
+          { borderTopColor: colors.border, backgroundColor: colors.surface },
+        ]}
+      >
         <Pressable
           style={[
             styles.continueButton,
-            (!selectedLanguage || isSaving) && styles.continueButtonDisabled,
+            { backgroundColor: canContinue ? colors.primary : colors.border },
           ]}
-          disabled={!selectedLanguage || isSaving}
+          disabled={!canContinue}
           onPress={onContinue}
           accessibilityRole="button"
+          accessibilityState={{ disabled: !canContinue }}
+          accessibilityLabel={
+            selectedLanguage
+              ? `Continue with ${selectedLanguage.name}`
+              : 'Select a language to continue'
+          }
         >
-          <Text style={styles.continueButtonText}>
+          <Text
+            style={[
+              styles.continueButtonText,
+              {
+                color: canContinue ? colors.textOnPrimary : colors.textMuted,
+                fontSize: scaleFont(TYPOGRAPHY.subtitle.fontSize),
+              },
+            ]}
+          >
             {selectedLanguage
               ? `Continue with ${selectedLanguage.name}`
               : 'Select a Language'}
@@ -130,7 +190,6 @@ export function LanguageSelectionScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
   header: {
     paddingHorizontal: SPACING.xl,
@@ -139,35 +198,19 @@ const styles = StyleSheet.create({
   },
   title: {
     ...TYPOGRAPHY.title,
-    color: COLORS.textPrimary,
     marginBottom: SPACING.xs,
   },
   subtitle: {
     ...TYPOGRAPHY.body,
-    color: COLORS.textSecondary,
   },
-  noticeBanner: {
+  banner: {
     marginHorizontal: SPACING.xl,
     marginBottom: SPACING.md,
     padding: SPACING.md,
     borderRadius: RADII.md,
-    backgroundColor: COLORS.warningLight,
   },
-  noticeText: {
+  bannerText: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.warning,
-    fontWeight: '600',
-  },
-  errorBanner: {
-    marginHorizontal: SPACING.xl,
-    marginBottom: SPACING.md,
-    padding: SPACING.md,
-    borderRadius: RADII.md,
-    backgroundColor: COLORS.errorLight,
-  },
-  errorText: {
-    ...TYPOGRAPHY.caption,
-    color: COLORS.error,
     fontWeight: '600',
   },
   listContent: {
@@ -178,20 +221,15 @@ const styles = StyleSheet.create({
   footer: {
     padding: SPACING.xl,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    backgroundColor: COLORS.surface,
   },
   continueButton: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: SPACING.lg,
+    minHeight: MIN_TOUCH_TARGET + 8,
+    paddingVertical: SPACING.md,
     borderRadius: RADII.md,
     alignItems: 'center',
-  },
-  continueButtonDisabled: {
-    backgroundColor: COLORS.border,
+    justifyContent: 'center',
   },
   continueButtonText: {
     ...TYPOGRAPHY.subtitle,
-    color: COLORS.textOnPrimary,
   },
 });

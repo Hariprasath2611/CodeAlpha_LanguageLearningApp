@@ -7,8 +7,9 @@ import {
   LoadingView,
   VocabularyCard,
   VocabularyFilterBar,
+  usePreferences,
 } from '../components';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../constants';
+import { MIN_TOUCH_TARGET, RADII, SPACING, TYPOGRAPHY } from '../constants';
 import { useVocabulary } from '../hooks';
 import type { Language } from '../models';
 import type { VocabularyService } from '../services';
@@ -30,6 +31,7 @@ export function VocabularyListScreen({
   onStartFlashcards,
   onChooseLanguage,
 }: VocabularyListScreenProps) {
+  const { colors, scaleFont } = usePreferences();
   const {
     items,
     isLoading,
@@ -76,21 +78,43 @@ export function VocabularyListScreen({
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
         {selectedLanguage ? (
-          <Text style={styles.eyebrow}>
+          <Text
+            style={[
+              styles.eyebrow,
+              { color: colors.primary, fontSize: scaleFont(TYPOGRAPHY.label.fontSize) },
+            ]}
+          >
             {selectedLanguage.flagEmoji} {selectedLanguage.name.toUpperCase()}
           </Text>
         ) : null}
-        <Text style={styles.title}>{title ?? 'Vocabulary'}</Text>
+        <Text
+          style={[
+            styles.title,
+            { color: colors.textPrimary, fontSize: scaleFont(TYPOGRAPHY.title.fontSize) },
+          ]}
+          accessibilityRole="header"
+        >
+          {title ?? 'Vocabulary'}
+        </Text>
         {items.length > 0 ? (
           <Pressable
-            style={styles.practiceButton}
+            style={[styles.practiceButton, { backgroundColor: colors.primary }]}
             onPress={onStartFlashcards}
             accessibilityRole="button"
+            accessibilityLabel={`Practice flashcards with ${items.length} words`}
           >
-            <Text style={styles.practiceButtonText}>
+            <Text
+              style={[
+                styles.practiceButtonText,
+                {
+                  color: colors.textOnPrimary,
+                  fontSize: scaleFont(TYPOGRAPHY.subtitle.fontSize),
+                },
+              ]}
+            >
               Practice Flashcards ({items.length})
             </Text>
           </Pressable>
@@ -108,8 +132,18 @@ export function VocabularyListScreen({
       />
 
       {error ? (
-        <View style={styles.errorBanner} accessibilityRole="alert">
-          <Text style={styles.errorText}>{error}</Text>
+        <View
+          style={[styles.errorBanner, { backgroundColor: colors.errorLight }]}
+          accessibilityRole="alert"
+        >
+          <Text
+            style={[
+              styles.errorText,
+              { color: colors.error, fontSize: scaleFont(TYPOGRAPHY.caption.fontSize) },
+            ]}
+          >
+            {error}
+          </Text>
         </View>
       ) : null}
 
@@ -151,7 +185,6 @@ export function VocabularyListScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
   header: {
     paddingHorizontal: SPACING.xl,
@@ -160,35 +193,31 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     ...TYPOGRAPHY.label,
-    color: COLORS.primary,
     letterSpacing: 0.8,
     marginBottom: SPACING.xs,
   },
   title: {
     ...TYPOGRAPHY.title,
-    color: COLORS.textPrimary,
     marginBottom: SPACING.md,
   },
   practiceButton: {
-    backgroundColor: COLORS.primary,
+    minHeight: MIN_TOUCH_TARGET + 4,
     paddingVertical: SPACING.md,
     borderRadius: RADII.md,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   practiceButtonText: {
     ...TYPOGRAPHY.subtitle,
-    color: COLORS.textOnPrimary,
   },
   errorBanner: {
     marginHorizontal: SPACING.xl,
     marginBottom: SPACING.md,
     padding: SPACING.md,
     borderRadius: RADII.md,
-    backgroundColor: COLORS.errorLight,
   },
   errorText: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.error,
     fontWeight: '600',
   },
   listContent: {

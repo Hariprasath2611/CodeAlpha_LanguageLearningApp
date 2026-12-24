@@ -6,8 +6,9 @@ import {
   ErrorStateView,
   LoadingView,
   formatEstimatedDuration,
+  usePreferences,
 } from '../components';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../constants';
+import { MIN_TOUCH_TARGET, RADII, SPACING, TYPOGRAPHY } from '../constants';
 import type { Course, Language } from '../models';
 import type { CourseService, LessonService } from '../services';
 import { getUserFriendlyErrorMessage } from '../utils';
@@ -33,12 +34,20 @@ export function CourseDetailsScreen({
   onViewLessons,
   onBack,
 }: CourseDetailsScreenProps) {
+  const { colors, scaleFont } = usePreferences();
   const [course, setCourse] = useState<Course | null>(null);
   const [lessonCount, setLessonCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const hasValidCourseId = typeof courseId === 'string' && courseId.trim().length > 0;
 
   const loadCourse = useCallback(async () => {
+    if (!hasValidCourseId) {
+      setCourse(null);
+      setIsLoading(false);
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
 
@@ -54,9 +63,13 @@ export function CourseDetailsScreen({
     } finally {
       setIsLoading(false);
     }
-  }, [courseId, courseService, lessonService]);
+  }, [courseId, courseService, hasValidCourseId, lessonService]);
 
   useEffect(() => {
+    if (!hasValidCourseId) {
+      return undefined;
+    }
+
     let active = true;
 
     Promise.all([
@@ -87,7 +100,18 @@ export function CourseDetailsScreen({
     return () => {
       active = false;
     };
-  }, [courseId, courseService, lessonService]);
+  }, [courseId, courseService, hasValidCourseId, lessonService]);
+
+  if (!hasValidCourseId) {
+    return (
+      <EmptyStateView
+        title="Course Unavailable"
+        description="The requested course link is invalid."
+        actionLabel="Back to Courses"
+        onAction={onBack}
+      />
+    );
+  }
 
   if (isLoading) {
     return <LoadingView message="Loading course details..." />;
@@ -118,56 +142,202 @@ export function CourseDetailsScreen({
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.heroCard}>
+    <ScrollView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      contentContainerStyle={styles.content}
+    >
+      <View
+        style={[
+          styles.heroCard,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
+      >
         {selectedLanguage && selectedLanguage.id === course.languageId ? (
-          <Text style={styles.eyebrow}>
+          <Text
+            style={[
+              styles.eyebrow,
+              { color: colors.primary, fontSize: scaleFont(TYPOGRAPHY.label.fontSize) },
+            ]}
+          >
             {selectedLanguage.flagEmoji} {selectedLanguage.name.toUpperCase()}
           </Text>
         ) : null}
-        <Text style={styles.title}>{course.title}</Text>
-        <Text style={styles.description}>{course.description}</Text>
+        <Text
+          style={[
+            styles.title,
+            { color: colors.textPrimary, fontSize: scaleFont(TYPOGRAPHY.title.fontSize) },
+          ]}
+          accessibilityRole="header"
+        >
+          {course.title}
+        </Text>
+        <Text
+          style={[
+            styles.description,
+            { color: colors.textSecondary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+          ]}
+        >
+          {course.description}
+        </Text>
       </View>
 
-      <View style={styles.infoCard}>
-        <Text style={styles.sectionTitle}>Course Overview</Text>
+      <View
+        style={[
+          styles.infoCard,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
+      >
+        <Text
+          style={[
+            styles.sectionTitle,
+            {
+              color: colors.textPrimary,
+              fontSize: scaleFont(TYPOGRAPHY.subtitle.fontSize),
+            },
+          ]}
+          accessibilityRole="header"
+        >
+          Course Overview
+        </Text>
         <View style={styles.row}>
-          <Text style={styles.label}>Difficulty Level</Text>
-          <Text style={styles.value}>{capitalizeLevel(course.level)}</Text>
+          <Text
+            style={[
+              styles.label,
+              { color: colors.textSecondary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+            ]}
+          >
+            Difficulty Level
+          </Text>
+          <Text
+            style={[
+              styles.value,
+              { color: colors.textPrimary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+            ]}
+          >
+            {capitalizeLevel(course.level)}
+          </Text>
         </View>
         <View style={styles.row}>
-          <Text style={styles.label}>Estimated Duration</Text>
-          <Text style={styles.value}>
+          <Text
+            style={[
+              styles.label,
+              { color: colors.textSecondary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+            ]}
+          >
+            Estimated Duration
+          </Text>
+          <Text
+            style={[
+              styles.value,
+              { color: colors.textPrimary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+            ]}
+          >
             {formatEstimatedDuration(course.estimatedMinutes)}
           </Text>
         </View>
         <View style={styles.row}>
-          <Text style={styles.label}>Lessons</Text>
-          <Text style={styles.value}>{lessonCount}</Text>
+          <Text
+            style={[
+              styles.label,
+              { color: colors.textSecondary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+            ]}
+          >
+            Lessons
+          </Text>
+          <Text
+            style={[
+              styles.value,
+              { color: colors.textPrimary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+            ]}
+          >
+            {lessonCount}
+          </Text>
         </View>
         <View style={styles.row}>
-          <Text style={styles.label}>Status</Text>
-          <Text style={styles.value}>{course.isActive ? 'Active' : 'Inactive'}</Text>
+          <Text
+            style={[
+              styles.label,
+              { color: colors.textSecondary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+            ]}
+          >
+            Status
+          </Text>
+          <Text
+            style={[
+              styles.value,
+              { color: colors.textPrimary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+            ]}
+          >
+            {course.isActive ? 'Active' : 'Inactive'}
+          </Text>
         </View>
         <View style={styles.row}>
-          <Text style={styles.label}>Display Order</Text>
-          <Text style={styles.value}>#{course.sortOrder}</Text>
+          <Text
+            style={[
+              styles.label,
+              { color: colors.textSecondary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+            ]}
+          >
+            Display Order
+          </Text>
+          <Text
+            style={[
+              styles.value,
+              { color: colors.textPrimary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+            ]}
+          >
+            #{course.sortOrder}
+          </Text>
         </View>
       </View>
 
-      <View style={styles.infoCard}>
-        <Text style={styles.sectionTitle}>Lessons</Text>
-        <Text style={styles.placeholder}>
+      <View
+        style={[
+          styles.infoCard,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
+      >
+        <Text
+          style={[
+            styles.sectionTitle,
+            {
+              color: colors.textPrimary,
+              fontSize: scaleFont(TYPOGRAPHY.subtitle.fontSize),
+            },
+          ]}
+          accessibilityRole="header"
+        >
+          Lessons
+        </Text>
+        <Text
+          style={[
+            styles.placeholder,
+            { color: colors.textSecondary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+          ]}
+        >
           {lessonCount > 0
             ? `This course includes ${lessonCount} structured ${lessonCount === 1 ? 'lesson' : 'lessons'} ready to study.`
             : 'No lessons have been published for this course yet.'}
         </Text>
         <Pressable
-          style={styles.primaryButton}
+          style={[styles.primaryButton, { backgroundColor: colors.primary }]}
           onPress={() => onViewLessons(course)}
           accessibilityRole="button"
+          accessibilityLabel={
+            lessonCount > 0
+              ? `View ${lessonCount} lessons for ${course.title}`
+              : `Open lesson list for ${course.title}`
+          }
         >
-          <Text style={styles.primaryButtonText}>
+          <Text
+            style={[
+              styles.primaryButtonText,
+              {
+                color: colors.textOnPrimary,
+                fontSize: scaleFont(TYPOGRAPHY.subtitle.fontSize),
+              },
+            ]}
+          >
             {lessonCount > 0 ? 'View Lessons' : 'Open Lesson List'}
           </Text>
         </Pressable>
@@ -179,45 +349,36 @@ export function CourseDetailsScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
   content: {
     padding: SPACING.xl,
   },
   heroCard: {
-    backgroundColor: COLORS.surface,
     borderRadius: RADII.lg,
     padding: SPACING.xl,
     borderWidth: 1,
-    borderColor: COLORS.border,
     marginBottom: SPACING.lg,
   },
   eyebrow: {
     ...TYPOGRAPHY.label,
-    color: COLORS.primary,
     letterSpacing: 0.8,
     marginBottom: SPACING.xs,
   },
   title: {
     ...TYPOGRAPHY.title,
-    color: COLORS.textPrimary,
     marginBottom: SPACING.sm,
   },
   description: {
     ...TYPOGRAPHY.body,
-    color: COLORS.textSecondary,
   },
   infoCard: {
-    backgroundColor: COLORS.surface,
     borderRadius: RADII.lg,
     padding: SPACING.lg,
     borderWidth: 1,
-    borderColor: COLORS.border,
     marginBottom: SPACING.lg,
   },
   sectionTitle: {
     ...TYPOGRAPHY.subtitle,
-    color: COLORS.textPrimary,
     marginBottom: SPACING.md,
   },
   row: {
@@ -225,29 +386,27 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: SPACING.xs,
+    gap: SPACING.md,
   },
   label: {
     ...TYPOGRAPHY.body,
-    color: COLORS.textSecondary,
   },
   value: {
     ...TYPOGRAPHY.body,
     fontWeight: '600',
-    color: COLORS.textPrimary,
   },
   placeholder: {
     ...TYPOGRAPHY.body,
-    color: COLORS.textSecondary,
     marginBottom: SPACING.md,
   },
   primaryButton: {
-    backgroundColor: COLORS.primary,
+    minHeight: MIN_TOUCH_TARGET + 4,
     paddingVertical: SPACING.md,
     borderRadius: RADII.md,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   primaryButtonText: {
     ...TYPOGRAPHY.subtitle,
-    color: COLORS.textOnPrimary,
   },
 });

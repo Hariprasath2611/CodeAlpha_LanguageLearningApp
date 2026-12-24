@@ -8,8 +8,9 @@ import {
   View,
 } from 'react-native';
 
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../constants';
+import { MIN_TOUCH_TARGET, RADII, SPACING, TYPOGRAPHY } from '../constants';
 import type { CourseLevelFilter } from '../hooks';
+import { usePreferences } from './PreferencesProvider';
 
 interface CourseFilterBarProps {
   readonly searchQuery: string;
@@ -37,19 +38,30 @@ export function CourseFilterBar({
   onLevelChange,
   onClearFilters,
 }: CourseFilterBarProps) {
+  const { colors, scaleFont } = usePreferences();
+
   return (
     <View style={styles.container}>
-      <View style={styles.searchRow}>
+      <View
+        style={[
+          styles.searchRow,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
+      >
         <TextInput
           value={searchQuery}
           onChangeText={onSearchChange}
           placeholder="Search courses by title or topic..."
-          placeholderTextColor={COLORS.textMuted}
+          placeholderTextColor={colors.textMuted}
           autoCorrect={false}
           autoCapitalize="none"
           returnKeyType="search"
           accessibilityLabel="Search courses"
-          style={styles.searchInput}
+          accessibilityHint="Filters courses by title or description"
+          style={[
+            styles.searchInput,
+            { color: colors.textPrimary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+          ]}
         />
         {searchQuery.length > 0 ? (
           <Pressable
@@ -58,7 +70,17 @@ export function CourseFilterBar({
             accessibilityLabel="Clear search query"
             style={styles.clearButton}
           >
-            <Text style={styles.clearButtonText}>Clear</Text>
+            <Text
+              style={[
+                styles.clearButtonText,
+                {
+                  color: colors.primary,
+                  fontSize: scaleFont(TYPOGRAPHY.caption.fontSize),
+                },
+              ]}
+            >
+              Clear
+            </Text>
           </Pressable>
         ) : null}
       </View>
@@ -67,6 +89,7 @@ export function CourseFilterBar({
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.chipsRow}
+        accessibilityRole="radiogroup"
       >
         {LEVEL_OPTIONS.map((option) => {
           const isSelected = selectedLevel === option.value;
@@ -74,11 +97,26 @@ export function CourseFilterBar({
             <Pressable
               key={option.value}
               onPress={() => onLevelChange(option.value)}
-              accessibilityRole="button"
+              accessibilityRole="radio"
               accessibilityState={{ selected: isSelected }}
-              style={[styles.chip, isSelected && styles.chipSelected]}
+              accessibilityLabel={`Filter by ${option.label} difficulty`}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: isSelected ? colors.primary : colors.surface,
+                  borderColor: isSelected ? colors.primary : colors.border,
+                },
+              ]}
             >
-              <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
+              <Text
+                style={[
+                  styles.chipText,
+                  {
+                    color: isSelected ? colors.textOnPrimary : colors.textSecondary,
+                    fontSize: scaleFont(TYPOGRAPHY.caption.fontSize),
+                  },
+                ]}
+              >
                 {option.label}
               </Text>
             </Pressable>
@@ -87,12 +125,33 @@ export function CourseFilterBar({
       </ScrollView>
 
       <View style={styles.summaryRow}>
-        <Text style={styles.countText}>
+        <Text
+          style={[
+            styles.countText,
+            { color: colors.textMuted, fontSize: scaleFont(TYPOGRAPHY.caption.fontSize) },
+          ]}
+          accessibilityLiveRegion="polite"
+        >
           {resultCount} {resultCount === 1 ? 'course' : 'courses'}
         </Text>
         {hasActiveFilters ? (
-          <Pressable onPress={onClearFilters} accessibilityRole="button">
-            <Text style={styles.resetText}>Reset filters</Text>
+          <Pressable
+            onPress={onClearFilters}
+            accessibilityRole="button"
+            accessibilityLabel="Reset course filters"
+            style={styles.resetButton}
+          >
+            <Text
+              style={[
+                styles.resetText,
+                {
+                  color: colors.primary,
+                  fontSize: scaleFont(TYPOGRAPHY.caption.fontSize),
+                },
+              ]}
+            >
+              Reset filters
+            </Text>
           </Pressable>
         ) : null}
       </View>
@@ -108,26 +167,26 @@ const styles = StyleSheet.create({
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: RADII.md,
     paddingHorizontal: SPACING.md,
     marginBottom: SPACING.md,
+    minHeight: MIN_TOUCH_TARGET + 4,
   },
   searchInput: {
     flex: 1,
     ...TYPOGRAPHY.body,
-    color: COLORS.textPrimary,
     paddingVertical: SPACING.md,
   },
   clearButton: {
+    minHeight: MIN_TOUCH_TARGET,
+    minWidth: MIN_TOUCH_TARGET,
     paddingHorizontal: SPACING.sm,
-    paddingVertical: SPACING.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   clearButtonText: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.primary,
     fontWeight: '600',
   },
   chipsRow: {
@@ -135,40 +194,35 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.sm,
   },
   chip: {
+    minHeight: MIN_TOUCH_TARGET,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
     borderRadius: RADII.pill,
-    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  chipSelected: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   chipText: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.textSecondary,
     fontWeight: '600',
-  },
-  chipTextSelected: {
-    color: COLORS.textOnPrimary,
   },
   summaryRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: SPACING.xs,
-    paddingBottom: SPACING.xs,
+    minHeight: MIN_TOUCH_TARGET - 8,
   },
   countText: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.textMuted,
     fontWeight: '600',
+  },
+  resetButton: {
+    minHeight: MIN_TOUCH_TARGET,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.xs,
   },
   resetText: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.primary,
     fontWeight: '600',
   },
 });

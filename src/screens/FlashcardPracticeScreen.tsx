@@ -1,8 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { EmptyStateView, ErrorStateView, LoadingView } from '../components';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../constants';
+import {
+  EmptyStateView,
+  ErrorStateView,
+  LoadingView,
+  usePreferences,
+} from '../components';
+import { MIN_TOUCH_TARGET, RADII, SPACING, TYPOGRAPHY } from '../constants';
 import type {
   Language,
   Vocabulary,
@@ -27,6 +32,7 @@ export function FlashcardPracticeScreen({
   title,
   onBack,
 }: FlashcardPracticeScreenProps) {
+  const { colors, scaleFont } = usePreferences();
   const selectedLanguageId = selectedLanguage?.id;
   const [fullDeck, setFullDeck] = useState<Vocabulary[]>([]);
   const [activeDeck, setActiveDeck] = useState<Vocabulary[]>([]);
@@ -41,6 +47,7 @@ export function FlashcardPracticeScreen({
   const [isComplete, setIsComplete] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const savingRef = useRef(false);
 
   const loadDeck = useCallback(async () => {
     setIsLoading(true);
@@ -144,11 +151,12 @@ export function FlashcardPracticeScreen({
 
   const handleMark = async (known: boolean) => {
     const currentCard = activeDeck[currentIndex];
-    if (!currentCard || isSaving) {
+    if (!currentCard || savingRef.current) {
       return;
     }
 
     const nextStatus = known ? 'known' : 'practice_again';
+    savingRef.current = true;
     setIsSaving(true);
     setSaveError(null);
 
@@ -189,6 +197,7 @@ export function FlashcardPracticeScreen({
     } catch (err) {
       setSaveError(getUserFriendlyErrorMessage(err));
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
@@ -242,28 +251,88 @@ export function FlashcardPracticeScreen({
     const totalReview = summary?.practiceAgainCount ?? reviewIds.length;
 
     return (
-      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-        <View style={styles.summaryCard}>
-          <Text style={styles.eyebrow}>SESSION COMPLETE</Text>
-          <Text style={styles.summaryTitle}>Great practice session!</Text>
-          <Text style={styles.summarySubtitle}>
+      <ScrollView
+        style={[styles.container, { backgroundColor: colors.background }]}
+        contentContainerStyle={styles.content}
+      >
+        <View
+          style={[
+            styles.summaryCard,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <Text
+            style={[
+              styles.eyebrow,
+              { color: colors.primary, fontSize: scaleFont(TYPOGRAPHY.label.fontSize) },
+            ]}
+          >
+            SESSION COMPLETE
+          </Text>
+          <Text
+            style={[
+              styles.summaryTitle,
+              { color: colors.textPrimary, fontSize: scaleFont(TYPOGRAPHY.title.fontSize) },
+            ]}
+            accessibilityRole="header"
+          >
+            Great practice session!
+          </Text>
+          <Text
+            style={[
+              styles.summarySubtitle,
+              { color: colors.textSecondary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+            ]}
+          >
             You reviewed {activeDeck.length}{' '}
             {activeDeck.length === 1 ? 'card' : 'cards'}. Progress is saved locally.
           </Text>
 
           <View style={styles.statsRow}>
-            <View style={[styles.statBox, styles.statKnown]}>
-              <Text style={styles.statNumber}>{totalKnown}</Text>
-              <Text style={styles.statLabel}>Known</Text>
+            <View style={[styles.statBox, { backgroundColor: colors.successLight }]}>
+              <Text style={[styles.statNumber, { color: colors.success }]}>
+                {totalKnown}
+              </Text>
+              <Text
+                style={[
+                  styles.statLabel,
+                  {
+                    color: colors.textSecondary,
+                    fontSize: scaleFont(TYPOGRAPHY.caption.fontSize),
+                  },
+                ]}
+              >
+                Known
+              </Text>
             </View>
-            <View style={[styles.statBox, styles.statReview]}>
-              <Text style={styles.statNumber}>{totalReview}</Text>
-              <Text style={styles.statLabel}>Practice Again</Text>
+            <View style={[styles.statBox, { backgroundColor: colors.warningLight }]}>
+              <Text style={[styles.statNumber, { color: colors.warning }]}>
+                {totalReview}
+              </Text>
+              <Text
+                style={[
+                  styles.statLabel,
+                  {
+                    color: colors.textSecondary,
+                    fontSize: scaleFont(TYPOGRAPHY.caption.fontSize),
+                  },
+                ]}
+              >
+                Practice Again
+              </Text>
             </View>
           </View>
 
           {summary ? (
-            <Text style={styles.lifetimeText}>
+            <Text
+              style={[
+                styles.lifetimeText,
+                {
+                  color: colors.textMuted,
+                  fontSize: scaleFont(TYPOGRAPHY.caption.fontSize),
+                },
+              ]}
+            >
               Total saved reviews: {summary.totalReviews} · Unreviewed:{' '}
               {summary.unreviewedCount}
             </Text>
@@ -271,30 +340,61 @@ export function FlashcardPracticeScreen({
 
           {reviewIds.length > 0 ? (
             <Pressable
-              style={styles.primaryButton}
+              style={[styles.primaryButton, { backgroundColor: colors.primary }]}
               onPress={handlePracticeMissed}
               accessibilityRole="button"
+              accessibilityLabel={`Review ${reviewIds.length} missed cards`}
             >
-              <Text style={styles.primaryButtonText}>
+              <Text
+                style={[
+                  styles.primaryButtonText,
+                  {
+                    color: colors.textOnPrimary,
+                    fontSize: scaleFont(TYPOGRAPHY.subtitle.fontSize),
+                  },
+                ]}
+              >
                 Review Missed Cards ({reviewIds.length})
               </Text>
             </Pressable>
           ) : null}
 
           <Pressable
-            style={styles.secondaryButton}
+            style={[styles.secondaryButton, { borderColor: colors.primary }]}
             onPress={() => handleRestartDeck(fullDeck)}
             accessibilityRole="button"
+            accessibilityLabel="Restart full flashcard deck"
           >
-            <Text style={styles.secondaryButtonText}>Restart Full Deck</Text>
+            <Text
+              style={[
+                styles.secondaryButtonText,
+                {
+                  color: colors.primary,
+                  fontSize: scaleFont(TYPOGRAPHY.subtitle.fontSize),
+                },
+              ]}
+            >
+              Restart Full Deck
+            </Text>
           </Pressable>
 
           <Pressable
             style={styles.linkButton}
             onPress={onBack}
             accessibilityRole="button"
+            accessibilityLabel="Back to vocabulary list"
           >
-            <Text style={styles.linkButtonText}>Back to Vocabulary</Text>
+            <Text
+              style={[
+                styles.linkButtonText,
+                {
+                  color: colors.textSecondary,
+                  fontSize: scaleFont(TYPOGRAPHY.body.fontSize),
+                },
+              ]}
+            >
+              Back to Vocabulary
+            </Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -310,40 +410,106 @@ export function FlashcardPracticeScreen({
   const progressPercent = Math.round(((currentIndex + 1) / activeDeck.length) * 100);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      contentContainerStyle={styles.content}
+    >
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>
+        <Text
+          style={[
+            styles.eyebrow,
+            { color: colors.primary, fontSize: scaleFont(TYPOGRAPHY.label.fontSize) },
+          ]}
+        >
           {title ? title.toUpperCase() : 'FLASHCARD PRACTICE'}
         </Text>
-        <View style={styles.progressHeader}>
-          <Text style={styles.progressLabel}>
-            Card {currentIndex + 1} of {activeDeck.length}
-          </Text>
-          <Text style={styles.progressPercent}>{progressPercent}%</Text>
-        </View>
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
+        <View
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={`Card ${currentIndex + 1} of ${activeDeck.length}, ${progressPercent} percent`}
+        >
+          <View style={styles.progressHeader}>
+            <Text
+              style={[
+                styles.progressLabel,
+                {
+                  color: colors.textSecondary,
+                  fontSize: scaleFont(TYPOGRAPHY.caption.fontSize),
+                },
+              ]}
+            >
+              Card {currentIndex + 1} of {activeDeck.length}
+            </Text>
+            <Text
+              style={[
+                styles.progressPercent,
+                {
+                  color: colors.primaryDark,
+                  fontSize: scaleFont(TYPOGRAPHY.caption.fontSize),
+                },
+              ]}
+            >
+              {progressPercent}%
+            </Text>
+          </View>
+          <View
+            style={[styles.progressTrack, { backgroundColor: colors.surfaceAlt }]}
+          >
+            <View
+              style={[
+                styles.progressFill,
+                { width: `${progressPercent}%`, backgroundColor: colors.primary },
+              ]}
+            />
+          </View>
         </View>
       </View>
 
       {saveError ? (
-        <View style={styles.errorBanner} accessibilityRole="alert">
-          <Text style={styles.errorText}>{saveError}</Text>
+        <View
+          style={[styles.errorBanner, { backgroundColor: colors.errorLight }]}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="assertive"
+        >
+          <Text
+            style={[
+              styles.errorText,
+              { color: colors.error, fontSize: scaleFont(TYPOGRAPHY.caption.fontSize) },
+            ]}
+          >
+            {saveError}
+          </Text>
         </View>
       ) : null}
 
       <Pressable
-        style={styles.flashcard}
+        style={[
+          styles.flashcard,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
         onPress={() => setIsRevealed((prev) => !prev)}
         accessibilityRole="button"
         accessibilityLabel={
-          isRevealed ? 'Hide translation' : 'Tap to reveal translation'
+          isRevealed
+            ? `${card.term}. Translation: ${card.translation}. Tap to hide.`
+            : `${card.term}. Tap to reveal translation.`
         }
+        accessibilityHint="Toggles flashcard answer visibility"
       >
         <View style={styles.badgeRow}>
           {card.partOfSpeech ? (
-            <View style={styles.posBadge}>
-              <Text style={styles.posText}>{card.partOfSpeech.toUpperCase()}</Text>
+            <View style={[styles.posBadge, { backgroundColor: colors.primaryLight }]}>
+              <Text
+                style={[
+                  styles.posText,
+                  {
+                    color: colors.primaryDark,
+                    fontSize: scaleFont(TYPOGRAPHY.label.fontSize),
+                  },
+                ]}
+              >
+                {card.partOfSpeech.toUpperCase()}
+              </Text>
             </View>
           ) : null}
 
@@ -351,17 +517,24 @@ export function FlashcardPracticeScreen({
             <View
               style={[
                 styles.statusBadge,
-                savedCardProgress.status === 'known'
-                  ? styles.statusBadgeKnown
-                  : styles.statusBadgeReview,
+                {
+                  backgroundColor:
+                    savedCardProgress.status === 'known'
+                      ? colors.successLight
+                      : colors.warningLight,
+                },
               ]}
             >
               <Text
                 style={[
                   styles.statusBadgeText,
-                  savedCardProgress.status === 'known'
-                    ? styles.statusTextKnown
-                    : styles.statusTextReview,
+                  {
+                    color:
+                      savedCardProgress.status === 'known'
+                        ? colors.success
+                        : colors.warning,
+                    fontSize: scaleFont(TYPOGRAPHY.label.fontSize),
+                  },
                 ]}
               >
                 {savedCardProgress.status === 'known' ? 'Known' : 'Practice again'} ·{' '}
@@ -371,20 +544,62 @@ export function FlashcardPracticeScreen({
           ) : null}
         </View>
 
-        <Text style={styles.term}>{card.term}</Text>
+        <Text
+          style={[
+            styles.term,
+            { color: colors.textPrimary, fontSize: scaleFont(32) },
+          ]}
+        >
+          {card.term}
+        </Text>
         {card.pronunciation ? (
-          <Text style={styles.pronunciation}>/{card.pronunciation}/</Text>
+          <Text
+            style={[
+              styles.pronunciation,
+              {
+                color: colors.textMuted,
+                fontSize: scaleFont(TYPOGRAPHY.body.fontSize),
+              },
+            ]}
+          >
+            /{card.pronunciation}/
+          </Text>
         ) : null}
 
         {isRevealed ? (
           <View style={styles.answerSection}>
-            <View style={styles.divider} />
-            <Text style={styles.translation}>{card.translation}</Text>
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            <Text
+              style={[
+                styles.translation,
+                { color: colors.primaryDark, fontSize: scaleFont(22) },
+              ]}
+            >
+              {card.translation}
+            </Text>
             {card.exampleSentence ? (
-              <View style={styles.exampleBox}>
-                <Text style={styles.exampleSentence}>{card.exampleSentence}</Text>
+              <View style={[styles.exampleBox, { backgroundColor: colors.surfaceAlt }]}>
+                <Text
+                  style={[
+                    styles.exampleSentence,
+                    {
+                      color: colors.textPrimary,
+                      fontSize: scaleFont(TYPOGRAPHY.body.fontSize),
+                    },
+                  ]}
+                >
+                  {card.exampleSentence}
+                </Text>
                 {card.exampleTranslation ? (
-                  <Text style={styles.exampleTranslation}>
+                  <Text
+                    style={[
+                      styles.exampleTranslation,
+                      {
+                        color: colors.textSecondary,
+                        fontSize: scaleFont(TYPOGRAPHY.caption.fontSize),
+                      },
+                    ]}
+                  >
                     {card.exampleTranslation}
                   </Text>
                 ) : null}
@@ -392,7 +607,14 @@ export function FlashcardPracticeScreen({
             ) : null}
           </View>
         ) : (
-          <Text style={styles.tapHint}>Tap card to reveal translation</Text>
+          <Text
+            style={[
+              styles.tapHint,
+              { color: colors.primary, fontSize: scaleFont(TYPOGRAPHY.caption.fontSize) },
+            ]}
+          >
+            Tap card to reveal translation
+          </Text>
         )}
       </Pressable>
 
@@ -400,51 +622,111 @@ export function FlashcardPracticeScreen({
         <Pressable
           style={[
             styles.actionButton,
-            styles.reviewButton,
-            isSaving && styles.buttonDisabled,
+            {
+              backgroundColor: colors.warningLight,
+              borderColor: colors.warning,
+              borderWidth: 1,
+              opacity: isSaving ? 0.65 : 1,
+            },
           ]}
           disabled={isSaving}
           onPress={() => {
             void handleMark(false);
           }}
           accessibilityRole="button"
+          accessibilityState={{ disabled: isSaving }}
+          accessibilityLabel={`Mark ${card.term} for practice again`}
         >
-          <Text style={styles.reviewButtonText}>Practice Again</Text>
+          <Text
+            style={[
+              styles.reviewButtonText,
+              {
+                color: colors.warning,
+                fontSize: scaleFont(TYPOGRAPHY.subtitle.fontSize),
+              },
+            ]}
+          >
+            Practice Again
+          </Text>
         </Pressable>
         <Pressable
           style={[
             styles.actionButton,
-            styles.knownButton,
-            isSaving && styles.buttonDisabled,
+            { backgroundColor: colors.success, opacity: isSaving ? 0.65 : 1 },
           ]}
           disabled={isSaving}
           onPress={() => {
             void handleMark(true);
           }}
           accessibilityRole="button"
+          accessibilityState={{ disabled: isSaving }}
+          accessibilityLabel={`Mark ${card.term} as known`}
         >
-          <Text style={styles.knownButtonText}>Know It ✓</Text>
+          <Text
+            style={[
+              styles.knownButtonText,
+              {
+                color: colors.textOnPrimary,
+                fontSize: scaleFont(TYPOGRAPHY.subtitle.fontSize),
+              },
+            ]}
+          >
+            Know It ✓
+          </Text>
         </Pressable>
       </View>
 
       <View style={styles.navRow}>
         <Pressable
-          style={[styles.navButton, currentIndex === 0 && styles.navButtonDisabled]}
+          style={[
+            styles.navButton,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              opacity: currentIndex === 0 ? 0.5 : 1,
+            },
+          ]}
           disabled={currentIndex === 0}
           onPress={() => {
             setCurrentIndex((prev) => Math.max(0, prev - 1));
             setIsRevealed(false);
           }}
           accessibilityRole="button"
+          accessibilityState={{ disabled: currentIndex === 0 }}
+          accessibilityLabel="Previous flashcard"
         >
-          <Text style={styles.navText}>← Previous</Text>
+          <Text
+            style={[
+              styles.navText,
+              {
+                color: colors.textPrimary,
+                fontSize: scaleFont(TYPOGRAPHY.caption.fontSize),
+              },
+            ]}
+          >
+            ← Previous
+          </Text>
         </Pressable>
         <Pressable
-          style={styles.navButton}
+          style={[
+            styles.navButton,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
           onPress={() => setIsRevealed((prev) => !prev)}
           accessibilityRole="button"
+          accessibilityLabel={isRevealed ? 'Hide answer' : 'Reveal answer'}
         >
-          <Text style={styles.navText}>{isRevealed ? 'Hide' : 'Reveal'}</Text>
+          <Text
+            style={[
+              styles.navText,
+              {
+                color: colors.textPrimary,
+                fontSize: scaleFont(TYPOGRAPHY.caption.fontSize),
+              },
+            ]}
+          >
+            {isRevealed ? 'Hide' : 'Reveal'}
+          </Text>
         </Pressable>
       </View>
     </ScrollView>
@@ -454,7 +736,6 @@ export function FlashcardPracticeScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
   content: {
     padding: SPACING.xl,
@@ -464,7 +745,6 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     ...TYPOGRAPHY.label,
-    color: COLORS.primary,
     letterSpacing: 0.8,
     marginBottom: SPACING.xs,
   },
@@ -475,42 +755,34 @@ const styles = StyleSheet.create({
   },
   progressLabel: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.textSecondary,
     fontWeight: '600',
   },
   progressPercent: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.primaryDark,
     fontWeight: '700',
   },
   progressTrack: {
     height: 8,
     borderRadius: RADII.pill,
-    backgroundColor: COLORS.surfaceAlt,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
     borderRadius: RADII.pill,
-    backgroundColor: COLORS.primary,
   },
   errorBanner: {
     padding: SPACING.md,
     borderRadius: RADII.md,
-    backgroundColor: COLORS.errorLight,
     marginBottom: SPACING.md,
   },
   errorText: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.error,
     fontWeight: '600',
   },
   flashcard: {
     minHeight: 280,
-    backgroundColor: COLORS.surface,
     borderRadius: RADII.lg,
     borderWidth: 1.5,
-    borderColor: COLORS.border,
     padding: SPACING.xl,
     alignItems: 'center',
     justifyContent: 'center',
@@ -524,50 +796,32 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.lg,
   },
   posBadge: {
-    backgroundColor: COLORS.primaryLight,
     paddingHorizontal: SPACING.sm,
     paddingVertical: 4,
     borderRadius: RADII.sm,
   },
   posText: {
     ...TYPOGRAPHY.label,
-    color: COLORS.primaryDark,
   },
   statusBadge: {
     paddingHorizontal: SPACING.sm,
     paddingVertical: 4,
     borderRadius: RADII.sm,
   },
-  statusBadgeKnown: {
-    backgroundColor: COLORS.successLight,
-  },
-  statusBadgeReview: {
-    backgroundColor: COLORS.warningLight,
-  },
   statusBadgeText: {
     ...TYPOGRAPHY.label,
   },
-  statusTextKnown: {
-    color: COLORS.success,
-  },
-  statusTextReview: {
-    color: COLORS.warning,
-  },
   term: {
-    fontSize: 32,
     fontWeight: '700',
-    color: COLORS.textPrimary,
     textAlign: 'center',
     marginBottom: SPACING.xs,
   },
   pronunciation: {
     ...TYPOGRAPHY.body,
-    color: COLORS.textMuted,
     marginBottom: SPACING.md,
   },
   tapHint: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.primary,
     marginTop: SPACING.lg,
     fontWeight: '600',
   },
@@ -579,30 +833,24 @@ const styles = StyleSheet.create({
   divider: {
     width: '60%',
     height: 1,
-    backgroundColor: COLORS.border,
     marginBottom: SPACING.lg,
   },
   translation: {
-    fontSize: 22,
     fontWeight: '700',
-    color: COLORS.primaryDark,
     textAlign: 'center',
     marginBottom: SPACING.md,
   },
   exampleBox: {
     width: '100%',
-    backgroundColor: COLORS.surfaceAlt,
     borderRadius: RADII.md,
     padding: SPACING.md,
   },
   exampleSentence: {
     ...TYPOGRAPHY.body,
-    color: COLORS.textPrimary,
     textAlign: 'center',
   },
   exampleTranslation: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.textSecondary,
     textAlign: 'center',
     marginTop: 4,
   },
@@ -613,28 +861,17 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     flex: 1,
+    minHeight: MIN_TOUCH_TARGET + 8,
     paddingVertical: SPACING.lg,
     borderRadius: RADII.md,
     alignItems: 'center',
-  },
-  buttonDisabled: {
-    opacity: 0.65,
-  },
-  reviewButton: {
-    backgroundColor: COLORS.warningLight,
-    borderWidth: 1,
-    borderColor: COLORS.warning,
+    justifyContent: 'center',
   },
   reviewButtonText: {
     ...TYPOGRAPHY.subtitle,
-    color: COLORS.warning,
-  },
-  knownButton: {
-    backgroundColor: COLORS.success,
   },
   knownButtonText: {
     ...TYPOGRAPHY.subtitle,
-    color: COLORS.textOnPrimary,
   },
   navRow: {
     flexDirection: 'row',
@@ -642,38 +879,30 @@ const styles = StyleSheet.create({
   },
   navButton: {
     flex: 1,
+    minHeight: MIN_TOUCH_TARGET,
     paddingVertical: SPACING.md,
     borderRadius: RADII.md,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
     alignItems: 'center',
-  },
-  navButtonDisabled: {
-    opacity: 0.5,
+    justifyContent: 'center',
   },
   navText: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.textPrimary,
     fontWeight: '600',
   },
   summaryCard: {
-    backgroundColor: COLORS.surface,
     borderRadius: RADII.lg,
     borderWidth: 1,
-    borderColor: COLORS.border,
     padding: SPACING.xl,
     alignItems: 'center',
   },
   summaryTitle: {
     ...TYPOGRAPHY.title,
-    color: COLORS.textPrimary,
     marginBottom: SPACING.xs,
     textAlign: 'center',
   },
   summarySubtitle: {
     ...TYPOGRAPHY.body,
-    color: COLORS.textSecondary,
     marginBottom: SPACING.xl,
     textAlign: 'center',
   },
@@ -689,61 +918,53 @@ const styles = StyleSheet.create({
     borderRadius: RADII.md,
     alignItems: 'center',
   },
-  statKnown: {
-    backgroundColor: COLORS.successLight,
-  },
-  statReview: {
-    backgroundColor: COLORS.warningLight,
-  },
   statNumber: {
     fontSize: 28,
     fontWeight: '700',
-    color: COLORS.textPrimary,
   },
   statLabel: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.textSecondary,
     fontWeight: '600',
     marginTop: 2,
   },
   lifetimeText: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.textMuted,
     fontWeight: '600',
     marginBottom: SPACING.xl,
     textAlign: 'center',
   },
   primaryButton: {
     width: '100%',
-    backgroundColor: COLORS.primary,
+    minHeight: MIN_TOUCH_TARGET + 4,
     paddingVertical: SPACING.md,
     borderRadius: RADII.md,
     alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: SPACING.sm,
   },
   primaryButtonText: {
     ...TYPOGRAPHY.subtitle,
-    color: COLORS.textOnPrimary,
   },
   secondaryButton: {
     width: '100%',
+    minHeight: MIN_TOUCH_TARGET + 4,
     borderWidth: 1.5,
-    borderColor: COLORS.primary,
     paddingVertical: SPACING.md,
     borderRadius: RADII.md,
     alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: SPACING.md,
   },
   secondaryButtonText: {
     ...TYPOGRAPHY.subtitle,
-    color: COLORS.primary,
   },
   linkButton: {
+    minHeight: MIN_TOUCH_TARGET,
+    justifyContent: 'center',
     paddingVertical: SPACING.sm,
   },
   linkButtonText: {
     ...TYPOGRAPHY.body,
-    color: COLORS.textSecondary,
     fontWeight: '600',
   },
 });

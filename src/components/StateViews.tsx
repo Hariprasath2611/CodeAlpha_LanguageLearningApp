@@ -7,17 +7,32 @@ import {
   View,
 } from 'react-native';
 
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../constants';
+import { MIN_TOUCH_TARGET, RADII, SPACING, TYPOGRAPHY } from '../constants';
+import { usePreferences } from './PreferencesProvider';
 
 interface LoadingViewProps {
   message?: string;
 }
 
 export function LoadingView({ message = 'Loading...' }: LoadingViewProps) {
+  const { colors, scaleFont } = usePreferences();
+
   return (
-    <View style={styles.container} accessibilityRole="progressbar">
-      <ActivityIndicator size="large" color={COLORS.primary} />
-      <Text style={styles.message}>{message}</Text>
+    <View
+      style={[styles.container, { backgroundColor: colors.background }]}
+      accessibilityRole="progressbar"
+      accessibilityLabel={message}
+      accessibilityLiveRegion="polite"
+    >
+      <ActivityIndicator size="large" color={colors.primary} />
+      <Text
+        style={[
+          styles.message,
+          { color: colors.textSecondary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+        ]}
+      >
+        {message}
+      </Text>
     </View>
   );
 }
@@ -35,13 +50,45 @@ export function EmptyStateView({
   actionLabel,
   onAction,
 }: EmptyStateViewProps) {
+  const { colors, scaleFont } = usePreferences();
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.description}>{description}</Text>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <Text
+        style={[
+          styles.title,
+          { color: colors.textPrimary, fontSize: scaleFont(TYPOGRAPHY.subtitle.fontSize) },
+        ]}
+        accessibilityRole="header"
+      >
+        {title}
+      </Text>
+      <Text
+        style={[
+          styles.description,
+          { color: colors.textSecondary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+        ]}
+      >
+        {description}
+      </Text>
       {actionLabel && onAction ? (
-        <Pressable style={styles.button} onPress={onAction} accessibilityRole="button">
-          <Text style={styles.buttonText}>{actionLabel}</Text>
+        <Pressable
+          style={[styles.button, { backgroundColor: colors.primary }]}
+          onPress={onAction}
+          accessibilityRole="button"
+          accessibilityLabel={actionLabel}
+        >
+          <Text
+            style={[
+              styles.buttonText,
+              {
+                color: colors.textOnPrimary,
+                fontSize: scaleFont(TYPOGRAPHY.subtitle.fontSize),
+              },
+            ]}
+          >
+            {actionLabel}
+          </Text>
         </Pressable>
       ) : null}
     </View>
@@ -61,16 +108,58 @@ export function ErrorStateView({
   retryLabel = 'Try Again',
   onRetry,
 }: ErrorStateViewProps) {
+  const { colors, scaleFont } = usePreferences();
+
   return (
-    <View style={styles.container} accessibilityRole="alert">
-      <View style={styles.errorBadge}>
-        <Text style={styles.errorBadgeText}>!</Text>
+    <View
+      style={[styles.container, { backgroundColor: colors.background }]}
+      accessibilityRole="alert"
+      accessibilityLiveRegion="assertive"
+    >
+      <View style={[styles.errorBadge, { backgroundColor: colors.errorLight }]}>
+        <Text
+          style={[styles.errorBadgeText, { color: colors.error }]}
+          accessible={false}
+        >
+          !
+        </Text>
       </View>
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.description}>{message}</Text>
+      <Text
+        style={[
+          styles.title,
+          { color: colors.textPrimary, fontSize: scaleFont(TYPOGRAPHY.subtitle.fontSize) },
+        ]}
+        accessibilityRole="header"
+      >
+        {title}
+      </Text>
+      <Text
+        style={[
+          styles.description,
+          { color: colors.textSecondary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+        ]}
+      >
+        {message}
+      </Text>
       {onRetry ? (
-        <Pressable style={styles.button} onPress={onRetry} accessibilityRole="button">
-          <Text style={styles.buttonText}>{retryLabel}</Text>
+        <Pressable
+          style={[styles.button, { backgroundColor: colors.primary }]}
+          onPress={onRetry}
+          accessibilityRole="button"
+          accessibilityLabel={retryLabel}
+          accessibilityHint="Retries the failed operation"
+        >
+          <Text
+            style={[
+              styles.buttonText,
+              {
+                color: colors.textOnPrimary,
+                fontSize: scaleFont(TYPOGRAPHY.subtitle.fontSize),
+              },
+            ]}
+          >
+            {retryLabel}
+          </Text>
         </Pressable>
       ) : null}
     </View>
@@ -83,23 +172,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: SPACING.xl,
-    backgroundColor: COLORS.background,
   },
   message: {
     marginTop: SPACING.md,
     ...TYPOGRAPHY.body,
-    color: COLORS.textSecondary,
     textAlign: 'center',
   },
   title: {
     ...TYPOGRAPHY.subtitle,
-    color: COLORS.textPrimary,
     textAlign: 'center',
     marginBottom: SPACING.sm,
   },
   description: {
     ...TYPOGRAPHY.body,
-    color: COLORS.textSecondary,
     textAlign: 'center',
     maxWidth: 320,
   },
@@ -107,7 +192,6 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: RADII.pill,
-    backgroundColor: COLORS.errorLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.md,
@@ -115,17 +199,17 @@ const styles = StyleSheet.create({
   errorBadgeText: {
     fontSize: 22,
     fontWeight: '700',
-    color: COLORS.error,
   },
   button: {
     marginTop: SPACING.lg,
+    minHeight: MIN_TOUCH_TARGET + 4,
     paddingHorizontal: SPACING.xl,
     paddingVertical: SPACING.md,
     borderRadius: RADII.md,
-    backgroundColor: COLORS.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   buttonText: {
     ...TYPOGRAPHY.subtitle,
-    color: COLORS.textOnPrimary,
   },
 });

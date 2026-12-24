@@ -1,8 +1,9 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../constants';
+import { MIN_TOUCH_TARGET, RADII, SPACING, TYPOGRAPHY } from '../constants';
 import type { Language } from '../models';
+import { usePreferences } from './PreferencesProvider';
 
 interface LanguageCardProps {
   readonly language: Language;
@@ -17,39 +18,99 @@ export function LanguageCard({
   disabled = false,
   onPress,
 }: LanguageCardProps) {
+  const { colors, scaleFont } = usePreferences();
+
   return (
     <Pressable
       onPress={() => onPress(language)}
       disabled={disabled}
-      accessibilityRole="button"
+      accessibilityRole="radio"
       accessibilityState={{ selected: isSelected, disabled }}
-      accessibilityLabel={`Select ${language.name} (${language.nativeName})`}
+      accessibilityLabel={`${language.name} (${language.nativeName})`}
+      accessibilityHint={
+        isSelected
+          ? 'Currently selected learning language'
+          : `Sets ${language.name} as your learning language`
+      }
       style={({ pressed }) => [
         styles.card,
-        isSelected && styles.cardSelected,
-        pressed && !disabled && styles.cardPressed,
-        disabled && styles.cardDisabled,
+        {
+          backgroundColor: isSelected ? colors.primaryLight : colors.surface,
+          borderColor: isSelected ? colors.primary : colors.border,
+          opacity: disabled ? 0.6 : pressed ? 0.9 : 1,
+        },
       ]}
     >
-      <View style={styles.flagContainer}>
+      <View
+        style={[styles.flagContainer, { backgroundColor: colors.surfaceAlt }]}
+        accessible={false}
+      >
         <Text style={styles.flag}>{language.flagEmoji || language.code.toUpperCase()}</Text>
       </View>
 
       <View style={styles.info}>
         <View style={styles.headerRow}>
-          <Text style={styles.name}>{language.name}</Text>
-          <Text style={styles.codeBadge}>{language.code.toUpperCase()}</Text>
+          <Text
+            style={[
+              styles.name,
+              {
+                color: colors.textPrimary,
+                fontSize: scaleFont(TYPOGRAPHY.subtitle.fontSize),
+              },
+            ]}
+          >
+            {language.name}
+          </Text>
+          <Text
+            style={[
+              styles.codeBadge,
+              {
+                color: colors.primaryDark,
+                backgroundColor: colors.surfaceAlt,
+                fontSize: scaleFont(TYPOGRAPHY.label.fontSize),
+              },
+            ]}
+          >
+            {language.code.toUpperCase()}
+          </Text>
         </View>
-        <Text style={styles.nativeName}>{language.nativeName}</Text>
+        <Text
+          style={[
+            styles.nativeName,
+            {
+              color: colors.textSecondary,
+              fontSize: scaleFont(TYPOGRAPHY.caption.fontSize),
+            },
+          ]}
+        >
+          {language.nativeName}
+        </Text>
         {language.description ? (
-          <Text style={styles.description} numberOfLines={2}>
+          <Text
+            style={[
+              styles.description,
+              {
+                color: colors.textMuted,
+                fontSize: scaleFont(TYPOGRAPHY.caption.fontSize),
+              },
+            ]}
+            numberOfLines={2}
+          >
             {language.description}
           </Text>
         ) : null}
       </View>
 
-      <View style={[styles.radio, isSelected && styles.radioSelected]}>
-        {isSelected ? <View style={styles.radioDot} /> : null}
+      <View
+        style={[
+          styles.radio,
+          { borderColor: isSelected ? colors.primary : colors.border },
+        ]}
+        accessible={false}
+      >
+        {isSelected ? (
+          <View style={[styles.radioDot, { backgroundColor: colors.primary }]} />
+        ) : null}
       </View>
     </Pressable>
   );
@@ -59,28 +120,16 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: MIN_TOUCH_TARGET + 20,
     padding: SPACING.lg,
     borderRadius: RADII.lg,
-    backgroundColor: COLORS.surface,
     borderWidth: 1.5,
-    borderColor: COLORS.border,
     marginBottom: SPACING.md,
-  },
-  cardSelected: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primaryLight,
-  },
-  cardPressed: {
-    opacity: 0.9,
-  },
-  cardDisabled: {
-    opacity: 0.6,
   },
   flagContainer: {
     width: 48,
     height: 48,
     borderRadius: RADII.md,
-    backgroundColor: COLORS.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: SPACING.md,
@@ -95,16 +144,14 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: SPACING.sm,
   },
   name: {
     ...TYPOGRAPHY.subtitle,
-    color: COLORS.textPrimary,
   },
   codeBadge: {
     ...TYPOGRAPHY.label,
-    color: COLORS.primaryDark,
-    backgroundColor: COLORS.primaryLight,
     paddingHorizontal: SPACING.sm,
     paddingVertical: 2,
     borderRadius: RADII.sm,
@@ -112,12 +159,10 @@ const styles = StyleSheet.create({
   },
   nativeName: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.textSecondary,
     marginTop: 2,
   },
   description: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.textMuted,
     marginTop: SPACING.xs,
   },
   radio: {
@@ -125,17 +170,12 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: RADII.pill,
     borderWidth: 2,
-    borderColor: COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  radioSelected: {
-    borderColor: COLORS.primary,
   },
   radioDot: {
     width: 10,
     height: 10,
     borderRadius: RADII.pill,
-    backgroundColor: COLORS.primary,
   },
 });

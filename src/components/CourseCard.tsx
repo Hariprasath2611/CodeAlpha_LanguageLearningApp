@@ -1,39 +1,14 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../constants';
+import { MIN_TOUCH_TARGET, RADII, SPACING, TYPOGRAPHY } from '../constants';
 import type { Course, DifficultyLevel } from '../models';
+import { usePreferences } from './PreferencesProvider';
 
 interface CourseCardProps {
   readonly course: Course;
   readonly onPress: (course: Course) => void;
 }
-
-const LEVEL_STYLES: Record<
-  DifficultyLevel,
-  { label: string; backgroundColor: string; color: string }
-> = {
-  beginner: {
-    label: 'Beginner',
-    backgroundColor: COLORS.successLight,
-    color: COLORS.success,
-  },
-  elementary: {
-    label: 'Elementary',
-    backgroundColor: COLORS.primaryLight,
-    color: COLORS.primaryDark,
-  },
-  intermediate: {
-    label: 'Intermediate',
-    backgroundColor: COLORS.warningLight,
-    color: COLORS.warning,
-  },
-  advanced: {
-    label: 'Advanced',
-    backgroundColor: COLORS.errorLight,
-    color: COLORS.error,
-  },
-};
 
 export function formatEstimatedDuration(minutes: number): string {
   if (minutes < 60) {
@@ -44,15 +19,49 @@ export function formatEstimatedDuration(minutes: number): string {
   return remainder === 0 ? `${hours} hr` : `${hours} hr ${remainder} min`;
 }
 
+function getLevelMeta(
+  level: DifficultyLevel,
+  colors: ReturnType<typeof usePreferences>['colors'],
+): { label: string; backgroundColor: string; color: string } {
+  switch (level) {
+    case 'beginner':
+      return { label: 'Beginner', backgroundColor: colors.successLight, color: colors.success };
+    case 'elementary':
+      return {
+        label: 'Elementary',
+        backgroundColor: colors.primaryLight,
+        color: colors.primaryDark,
+      };
+    case 'intermediate':
+      return {
+        label: 'Intermediate',
+        backgroundColor: colors.warningLight,
+        color: colors.warning,
+      };
+    case 'advanced':
+      return { label: 'Advanced', backgroundColor: colors.errorLight, color: colors.error };
+  }
+}
+
 export function CourseCard({ course, onPress }: CourseCardProps) {
-  const levelStyle = LEVEL_STYLES[course.level];
+  const { colors, scaleFont } = usePreferences();
+  const levelStyle = getLevelMeta(course.level, colors);
+  const durationLabel = formatEstimatedDuration(course.estimatedMinutes);
 
   return (
     <Pressable
       onPress={() => onPress(course)}
       accessibilityRole="button"
-      accessibilityLabel={`Open ${course.title}, ${levelStyle.label} course`}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      accessibilityLabel={`${course.title}, ${levelStyle.label}, ${durationLabel}`}
+      accessibilityHint="Opens course details and lessons"
+      style={({ pressed }) => [
+        styles.card,
+        {
+          backgroundColor: colors.surface,
+          borderColor: pressed ? colors.primary : colors.border,
+          opacity: pressed ? 0.92 : 1,
+        },
+      ]}
     >
       <View style={styles.topRow}>
         <View
@@ -61,27 +70,71 @@ export function CourseCard({ course, onPress }: CourseCardProps) {
             { backgroundColor: levelStyle.backgroundColor },
           ]}
         >
-          <Text style={[styles.levelText, { color: levelStyle.color }]}>
+          <Text
+            style={[
+              styles.levelText,
+              { color: levelStyle.color, fontSize: scaleFont(TYPOGRAPHY.label.fontSize) },
+            ]}
+          >
             {levelStyle.label}
           </Text>
         </View>
-        <Text style={styles.duration}>
-          {formatEstimatedDuration(course.estimatedMinutes)}
+        <Text
+          style={[
+            styles.duration,
+            {
+              color: colors.textMuted,
+              fontSize: scaleFont(TYPOGRAPHY.caption.fontSize),
+            },
+          ]}
+        >
+          {durationLabel}
         </Text>
       </View>
 
-      <Text style={styles.title}>{course.title}</Text>
+      <Text
+        style={[
+          styles.title,
+          { color: colors.textPrimary, fontSize: scaleFont(TYPOGRAPHY.subtitle.fontSize) },
+        ]}
+      >
+        {course.title}
+      </Text>
       {course.description ? (
-        <Text style={styles.description} numberOfLines={3}>
+        <Text
+          style={[
+            styles.description,
+            {
+              color: colors.textSecondary,
+              fontSize: scaleFont(TYPOGRAPHY.body.fontSize),
+            },
+          ]}
+          numberOfLines={3}
+        >
           {course.description}
         </Text>
       ) : null}
 
-      <View style={styles.footerRow}>
-        <Text style={styles.statusText}>
+      <View style={[styles.footerRow, { borderTopColor: colors.surfaceAlt }]}>
+        <Text
+          style={[
+            styles.statusText,
+            {
+              color: colors.textMuted,
+              fontSize: scaleFont(TYPOGRAPHY.caption.fontSize),
+            },
+          ]}
+        >
           {course.isActive ? 'Available' : 'Inactive'}
         </Text>
-        <Text style={styles.cta}>View details →</Text>
+        <Text
+          style={[
+            styles.cta,
+            { color: colors.primary, fontSize: scaleFont(TYPOGRAPHY.caption.fontSize) },
+          ]}
+        >
+          View details →
+        </Text>
       </View>
     </Pressable>
   );
@@ -89,16 +142,11 @@ export function CourseCard({ course, onPress }: CourseCardProps) {
 
 const styles = StyleSheet.create({
   card: {
+    minHeight: MIN_TOUCH_TARGET + 40,
     padding: SPACING.lg,
     borderRadius: RADII.lg,
-    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
     marginBottom: SPACING.md,
-  },
-  cardPressed: {
-    opacity: 0.92,
-    borderColor: COLORS.primary,
   },
   topRow: {
     flexDirection: 'row',
@@ -116,17 +164,14 @@ const styles = StyleSheet.create({
   },
   duration: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.textMuted,
     fontWeight: '600',
   },
   title: {
     ...TYPOGRAPHY.subtitle,
-    color: COLORS.textPrimary,
     marginBottom: SPACING.xs,
   },
   description: {
     ...TYPOGRAPHY.body,
-    color: COLORS.textSecondary,
     marginBottom: SPACING.md,
   },
   footerRow: {
@@ -134,16 +179,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderTopWidth: 1,
-    borderTopColor: COLORS.surfaceAlt,
     paddingTop: SPACING.sm,
   },
   statusText: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.textMuted,
   },
   cta: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.primary,
     fontWeight: '600',
   },
 });

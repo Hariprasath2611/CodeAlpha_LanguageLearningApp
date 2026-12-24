@@ -7,8 +7,9 @@ import {
   EmptyStateView,
   ErrorStateView,
   LoadingView,
+  usePreferences,
 } from '../components';
-import { COLORS, SPACING, TYPOGRAPHY } from '../constants';
+import { RADII, SPACING, TYPOGRAPHY } from '../constants';
 import { useCourseDiscovery } from '../hooks';
 import type { Course, Language } from '../models';
 import type { CourseService } from '../services';
@@ -26,6 +27,7 @@ export function CourseDiscoveryScreen({
   onSelectCourse,
   onChooseLanguage,
 }: CourseDiscoveryScreenProps) {
+  const { colors, scaleFont } = usePreferences();
   const {
     courses,
     isLoading,
@@ -69,13 +71,31 @@ export function CourseDiscoveryScreen({
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>
+        <Text
+          style={[
+            styles.eyebrow,
+            { color: colors.primary, fontSize: scaleFont(TYPOGRAPHY.label.fontSize) },
+          ]}
+        >
           {selectedLanguage.flagEmoji} {selectedLanguage.name.toUpperCase()}
         </Text>
-        <Text style={styles.title}>Discover Courses</Text>
-        <Text style={styles.subtitle}>
+        <Text
+          style={[
+            styles.title,
+            { color: colors.textPrimary, fontSize: scaleFont(TYPOGRAPHY.title.fontSize) },
+          ]}
+          accessibilityRole="header"
+        >
+          Discover Courses
+        </Text>
+        <Text
+          style={[
+            styles.subtitle,
+            { color: colors.textSecondary, fontSize: scaleFont(TYPOGRAPHY.body.fontSize) },
+          ]}
+        >
           Explore structured courses tailored to {selectedLanguage.name}.
         </Text>
       </View>
@@ -91,8 +111,18 @@ export function CourseDiscoveryScreen({
       />
 
       {error ? (
-        <View style={styles.errorBanner} accessibilityRole="alert">
-          <Text style={styles.errorText}>{error}</Text>
+        <View
+          style={[styles.errorBanner, { backgroundColor: colors.errorLight }]}
+          accessibilityRole="alert"
+        >
+          <Text
+            style={[
+              styles.errorText,
+              { color: colors.error, fontSize: scaleFont(TYPOGRAPHY.caption.fontSize) },
+            ]}
+          >
+            {error}
+          </Text>
         </View>
       ) : null}
 
@@ -136,7 +166,6 @@ export function CourseDiscoveryScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
   header: {
     paddingHorizontal: SPACING.xl,
@@ -145,28 +174,24 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     ...TYPOGRAPHY.label,
-    color: COLORS.primary,
     letterSpacing: 0.8,
     marginBottom: SPACING.xs,
   },
   title: {
     ...TYPOGRAPHY.title,
-    color: COLORS.textPrimary,
     marginBottom: SPACING.xs,
   },
   subtitle: {
     ...TYPOGRAPHY.body,
-    color: COLORS.textSecondary,
   },
   errorBanner: {
     marginHorizontal: SPACING.xl,
     marginBottom: SPACING.md,
     padding: SPACING.md,
-    backgroundColor: COLORS.errorLight,
+    borderRadius: RADII.md,
   },
   errorText: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.error,
     fontWeight: '600',
   },
   listContent: {

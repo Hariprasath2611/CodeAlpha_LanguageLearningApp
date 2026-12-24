@@ -1,9 +1,10 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../constants';
+import { MIN_TOUCH_TARGET, RADII, SPACING, TYPOGRAPHY } from '../constants';
 import type { Lesson, ProgressStatus } from '../models';
 import { formatEstimatedDuration } from './CourseCard';
+import { usePreferences } from './PreferencesProvider';
 
 interface LessonCardProps {
   readonly lesson: Lesson;
@@ -11,29 +12,34 @@ interface LessonCardProps {
   readonly onPress: (lesson: Lesson) => void;
 }
 
-const STATUS_BADGES: Record<
-  ProgressStatus,
-  { label: string; backgroundColor: string; color: string }
-> = {
-  not_started: {
-    label: 'Not started',
-    backgroundColor: COLORS.surfaceAlt,
-    color: COLORS.textMuted,
-  },
-  in_progress: {
-    label: 'In progress',
-    backgroundColor: COLORS.warningLight,
-    color: COLORS.warning,
-  },
-  completed: {
-    label: 'Completed',
-    backgroundColor: COLORS.successLight,
-    color: COLORS.success,
-  },
-};
-
 function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function getStatusBadge(
+  status: ProgressStatus,
+  colors: ReturnType<typeof usePreferences>['colors'],
+): { label: string; backgroundColor: string; color: string } {
+  switch (status) {
+    case 'completed':
+      return {
+        label: 'Completed',
+        backgroundColor: colors.successLight,
+        color: colors.success,
+      };
+    case 'in_progress':
+      return {
+        label: 'In progress',
+        backgroundColor: colors.warningLight,
+        color: colors.warning,
+      };
+    default:
+      return {
+        label: 'Not started',
+        backgroundColor: colors.surfaceAlt,
+        color: colors.textMuted,
+      };
+  }
 }
 
 export function LessonCard({
@@ -41,29 +47,47 @@ export function LessonCard({
   status = 'not_started',
   onPress,
 }: LessonCardProps) {
-  const badge = STATUS_BADGES[status];
+  const { colors, scaleFont } = usePreferences();
+  const badge = getStatusBadge(status, colors);
+  const durationLabel = formatEstimatedDuration(lesson.estimatedMinutes);
 
   return (
     <Pressable
       onPress={() => onPress(lesson)}
       accessibilityRole="button"
-      accessibilityLabel={`Open lesson ${lesson.lessonNumber}: ${lesson.title}, ${badge.label}`}
+      accessibilityLabel={`Lesson ${lesson.lessonNumber}: ${lesson.title}, ${badge.label}, ${durationLabel}`}
+      accessibilityHint="Opens lesson content and practice options"
       style={({ pressed }) => [
         styles.card,
-        status === 'completed' && styles.cardCompleted,
-        pressed && styles.cardPressed,
+        {
+          backgroundColor: colors.surface,
+          borderColor:
+            status === 'completed'
+              ? colors.success
+              : pressed
+                ? colors.primary
+                : colors.border,
+          opacity: pressed ? 0.92 : 1,
+        },
       ]}
     >
       <View
         style={[
           styles.numberCircle,
-          status === 'completed' && styles.numberCircleCompleted,
+          {
+            backgroundColor:
+              status === 'completed' ? colors.successLight : colors.primaryLight,
+          },
         ]}
+        accessible={false}
       >
         <Text
           style={[
             styles.numberText,
-            status === 'completed' && styles.numberTextCompleted,
+            {
+              color: status === 'completed' ? colors.success : colors.primaryDark,
+              fontSize: scaleFont(TYPOGRAPHY.subtitle.fontSize),
+            },
           ]}
         >
           {status === 'completed' ? '✓' : lesson.lessonNumber}
@@ -72,19 +96,51 @@ export function LessonCard({
 
       <View style={styles.content}>
         <View style={styles.headerRow}>
-          <Text style={styles.meta}>
-            {capitalize(lesson.lessonType)} · {formatEstimatedDuration(lesson.estimatedMinutes)}
+          <Text
+            style={[
+              styles.meta,
+              {
+                color: colors.textMuted,
+                fontSize: scaleFont(TYPOGRAPHY.caption.fontSize),
+              },
+            ]}
+          >
+            {capitalize(lesson.lessonType)} · {durationLabel}
           </Text>
           <View style={[styles.badge, { backgroundColor: badge.backgroundColor }]}>
-            <Text style={[styles.badgeText, { color: badge.color }]}>
+            <Text
+              style={[
+                styles.badgeText,
+                { color: badge.color, fontSize: scaleFont(TYPOGRAPHY.label.fontSize) },
+              ]}
+            >
               {badge.label}
             </Text>
           </View>
         </View>
 
-        <Text style={styles.title}>{lesson.title}</Text>
+        <Text
+          style={[
+            styles.title,
+            {
+              color: colors.textPrimary,
+              fontSize: scaleFont(TYPOGRAPHY.subtitle.fontSize),
+            },
+          ]}
+        >
+          {lesson.title}
+        </Text>
         {lesson.description ? (
-          <Text style={styles.description} numberOfLines={2}>
+          <Text
+            style={[
+              styles.description,
+              {
+                color: colors.textSecondary,
+                fontSize: scaleFont(TYPOGRAPHY.caption.fontSize),
+              },
+            ]}
+            numberOfLines={2}
+          >
             {lesson.description}
           </Text>
         ) : null}
@@ -97,38 +153,23 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'flex-start',
+    minHeight: MIN_TOUCH_TARGET + 28,
     padding: SPACING.lg,
     borderRadius: RADII.lg,
-    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
     marginBottom: SPACING.md,
-  },
-  cardCompleted: {
-    borderColor: COLORS.success,
-  },
-  cardPressed: {
-    opacity: 0.92,
   },
   numberCircle: {
     width: 36,
     height: 36,
     borderRadius: RADII.pill,
-    backgroundColor: COLORS.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: SPACING.md,
     marginTop: 2,
   },
-  numberCircleCompleted: {
-    backgroundColor: COLORS.successLight,
-  },
   numberText: {
     ...TYPOGRAPHY.subtitle,
-    color: COLORS.primaryDark,
-  },
-  numberTextCompleted: {
-    color: COLORS.success,
   },
   content: {
     flex: 1,
@@ -137,12 +178,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
     marginBottom: SPACING.xs,
     gap: SPACING.sm,
   },
   meta: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.textMuted,
     fontWeight: '600',
   },
   badge: {
@@ -155,11 +196,9 @@ const styles = StyleSheet.create({
   },
   title: {
     ...TYPOGRAPHY.subtitle,
-    color: COLORS.textPrimary,
     marginBottom: 2,
   },
   description: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.textSecondary,
   },
 });

@@ -98,10 +98,30 @@ export function getRawErrorMessage(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
   }
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    typeof (error as { message: unknown }).message === 'string'
+  ) {
+    return (error as { message: string }).message;
+  }
   if (typeof error === 'string') {
     return error;
   }
   return 'An unexpected error occurred.';
+}
+
+function getSqliteErrorCode(error: unknown): number | null {
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'errcode' in error &&
+    typeof (error as { errcode: unknown }).errcode === 'number'
+  ) {
+    return (error as { errcode: number }).errcode;
+  }
+  return null;
 }
 
 export function classifySqliteError(error: unknown, context: string): DatabaseError {
@@ -111,8 +131,9 @@ export function classifySqliteError(error: unknown, context: string): DatabaseEr
 
   const rawMessage = getRawErrorMessage(error);
   const lower = rawMessage.toLowerCase();
+  const errcode = getSqliteErrorCode(error);
 
-  if (lower.includes('foreign key constraint')) {
+  if (lower.includes('foreign key constraint') || errcode === 787) {
     return new DatabaseError(`${context}: referenced record does not exist or is still in use.`, {
       code: 'FOREIGN_KEY_ERROR',
       cause: error,
@@ -120,7 +141,7 @@ export function classifySqliteError(error: unknown, context: string): DatabaseEr
     });
   }
 
-  if (lower.includes('unique constraint')) {
+  if (lower.includes('unique constraint') || errcode === 2067 || errcode === 1555) {
     return new DatabaseError(`${context}: a record with the same unique value already exists.`, {
       code: 'CONFLICT',
       cause: error,

@@ -7,7 +7,9 @@ export interface Logger {
   error(message: string, meta?: Record<string, unknown>): void;
 }
 
-const isDev = typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV !== 'production';
+const maybeGlobalDev = (globalThis as { __DEV__?: boolean }).__DEV__;
+const isDev =
+  typeof maybeGlobalDev === 'boolean' ? maybeGlobalDev : process.env.NODE_ENV !== 'production';
 
 function emit(level: LogLevel, message: string, meta?: Record<string, unknown>): void {
   if (!isDev && (level === 'debug' || level === 'info')) {

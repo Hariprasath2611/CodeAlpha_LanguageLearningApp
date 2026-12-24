@@ -1,0 +1,364 @@
+import { DEFAULT_LANGUAGES, REQUIRED_DATABASE_TABLES } from '../constants';
+import {
+  MIGRATIONS,
+  getAppliedMigrations,
+  getCurrentSchemaVersion,
+  initializeDatabase,
+  runInTransaction,
+  runMigrations,
+  verifyDatabaseInitialization,
+  type DatabaseClient,
+  type DatabaseMigration,
+} from '../database';
+import { DatabaseError } from '../utils';
+import { createNodeSqliteClient } from './helpers/nodeSqliteAdapter';
+
+describe('SQLite Database Architecture', () => {
+  let db: DatabaseClient;
+
+  beforeEach(() => {
+    db = createNodeSqliteClient(':memory:');
+  });
+
+  afterEach(async () => {
+    await db.closeAsync();
+  });
+
+  it('initializes all required tables, foreign keys, schema version, and integrity check', async () => {
+    const { health } = await initializeDatabase({ client: db });
+
+    expect(health.initialized).toBe(true);
+    expect(health.schemaVersion).toBe(1);
+    expect(health.targetSchemaVersion).toBe(1);
+    expect(health.foreignKeysEnabled).toBe(true);
+    expect(health.integrityOk).toBe(true);
+    expect(health.missingTables).toEqual([]);
+    for (const table of REQUIRED_DATABASE_TABLES) {
+      expect(health.tables).toContain(table);
+    }
+    expect(health.appliedMigrations).toHaveLength(1);
+    expect(health.appliedMigrations[0]?.name).toBe('initial_learning_schema');
+  });
+
+  it('creates expected indexes including partial unique indexes on learning_progress', async () => {
+    await initializeDatabase({ client: db });
+
+    const rows = await db.getAllAsync<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%' ORDER BY name ASC;",
+    );
+    const indexNames = rows.map((row) => row.name);
+
+    expect(indexNames).toEqual(
+      expect.arrayContaining([
+        'idx_languages_active_sort',
+        'idx_courses_language_sort',
+        'idx_lessons_course_sort',
+        'idx_vocabulary_language_lesson',
+        'idx_vocabulary_term',
+        'idx_quizzes_course_lesson',
+        'idx_quiz_questions_quiz_sort',
+        'idx_learning_progress_language_status',
+        'idx_learning_progress_course_lesson',
+        'idx_learning_progress_quiz',
+        'idx_learning_progress_unique_lesson',
+        'idx_learning_progress_unique_quiz',
+        'idx_user_settings_selected_language',
+      ]),
+    );
+  });
+
+  it('seeds default languages and user settings idempotently across repeated init calls', async () => {
+    await initializeDatabase({ client: db });
+    await initializeDatabase({ client: db });
+
+    const languageCount = await db.getFirstAsync<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM languages;',
+    );
+    const settingsCount = await db.getFirstAsync<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM user_settings;',
+    );
+
+    expect(languageCount?.count).toBe(DEFAULT_LANGUAGES.length);
+    expect(settingsCount?.count).toBe(1);
+  });
+
+  it('applies forward migrations in order and records version history', async () => {
+    await initializeDatabase({ client: db });
+
+    const customMigrations: readonly DatabaseMigration[] = [
+      ...MIGRATIONS,
+      {
+        version: 2,
+        name: 'add_language_region_note',
+        async up(client) {
+          await client.execAsync('ALTER TABLE languages ADD COLUMN region_note TEXT;');
+        },
+      },
+    ];
+
+    const summary = await runMigrations(db, customMigrations);
+    expect(summary.previousVersion).toBe(1);
+    expect(summary.currentVersion).toBe(2);
+    expect(summary.appliedCount).toBe(1);
+
+    const applied = await getAppliedMigrations(db);
+    expect(applied.map((item) => item.version)).toEqual([1, 2]);
+    expect(await getCurrentSchemaVersion(db)).toBe(2);
+  });
+
+  it('rolls back a failing migration cleanly without advancing schema version', async () => {
+    await initializeDatabase({ client: db });
+
+    const brokenMigrations: readonly DatabaseMigration[] = [
+      ...MIGRATIONS,
+      {
+        version: 2,
+        name: 'broken_migration',
+        async up(client) {
+          await client.execAsync('CREATE TABLE temp_should_rollback (id TEXT PRIMARY KEY);');
+          await client.execAsync('INVALID SQL STATEMENT;');
+        },
+      },
+    ];
+
+    await expect(runMigrations(db, brokenMigrations)).rejects.toMatchObject({
+      code: 'MIGRATION_ERROR',
+    });
+
+    expect(await getCurrentSchemaVersion(db)).toBe(1);
+    const table = await db.getFirstAsync<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'temp_should_rollback';",
+    );
+    expect(table).toBeNull();
+  });
+
+  it('rejects unsupported downgrade when database version exceeds known migrations', async () => {
+    await initializeDatabase({ client: db });
+    await db.execAsync('PRAGMA user_version = 9;');
+
+    await expect(runMigrations(db, MIGRATIONS)).rejects.toBeInstanceOf(DatabaseError);
+  });
+
+  it('enforces duplicate migration version guard', async () => {
+    const duplicateMigrations: readonly DatabaseMigration[] = [
+      ...MIGRATIONS,
+      {
+        version: 1,
+        name: 'duplicate_v1',
+        async up() {
+          // no-op
+        },
+      },
+    ];
+
+    await expect(runMigrations(db, duplicateMigrations)).rejects.toMatchObject({
+      code: 'MIGRATION_ERROR',
+    });
+  });
+
+  it('enforces foreign-key constraints across domain tables', async () => {
+    await initializeDatabase({ client: db });
+    const now = new Date().toISOString();
+
+    await expect(
+      db.runAsync(
+        `INSERT INTO courses (id, language_id, title, level, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?);`,
+        'course-bad',
+        'lang-missing',
+        'Invalid Course',
+        'beginner',
+        now,
+        now,
+      ),
+    ).rejects.toThrow(/FOREIGN KEY/i);
+
+    await expect(
+      db.runAsync(
+        `INSERT INTO lessons (id, course_id, title, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?);`,
+        'lesson-bad',
+        'course-missing',
+        'Invalid Lesson',
+        now,
+        now,
+      ),
+    ).rejects.toThrow(/FOREIGN KEY/i);
+
+    await expect(
+      db.runAsync(
+        `UPDATE user_settings SET selected_language_id = ? WHERE id = 1;`,
+        'lang-does-not-exist',
+      ),
+    ).rejects.toThrow(/FOREIGN KEY/i);
+  });
+
+  it('cascades deletes from language and nulls optional lesson/settings references', async () => {
+    await initializeDatabase({ client: db });
+    const now = new Date().toISOString();
+
+    await db.runAsync('UPDATE user_settings SET selected_language_id = ? WHERE id = 1;', 'lang-es');
+    await db.runAsync(
+      `INSERT INTO courses (id, language_id, title, level, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?);`,
+      'course-es-1',
+      'lang-es',
+      'Spanish Basics',
+      'beginner',
+      now,
+      now,
+    );
+    await db.runAsync(
+      `INSERT INTO lessons (id, course_id, title, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?);`,
+      'lesson-es-1',
+      'course-es-1',
+      'Greetings',
+      now,
+      now,
+    );
+    await db.runAsync(
+      `INSERT INTO vocabulary (id, language_id, lesson_id, term, translation, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?);`,
+      'vocab-1',
+      'lang-es',
+      'lesson-es-1',
+      'Hola',
+      'Hello',
+      now,
+      now,
+    );
+    await db.runAsync(
+      `INSERT INTO quizzes (id, course_id, lesson_id, title, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?);`,
+      'quiz-1',
+      'course-es-1',
+      'lesson-es-1',
+      'Greetings Quiz',
+      now,
+      now,
+    );
+    await db.runAsync(
+      `INSERT INTO quiz_questions (id, quiz_id, question_type, prompt, options_json, correct_answer, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
+      'q-1',
+      'quiz-1',
+      'multiple_choice',
+      'Translate Hola',
+      JSON.stringify(['Hello', 'Goodbye']),
+      'Hello',
+      now,
+      now,
+    );
+    await db.runAsync(
+      `INSERT INTO learning_progress (id, language_id, course_id, lesson_id, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?);`,
+      'prog-1',
+      'lang-es',
+      'course-es-1',
+      'lesson-es-1',
+      'completed',
+      now,
+      now,
+    );
+
+    // Deleting lesson sets optional vocabulary.lesson_id & quizzes.lesson_id to NULL.
+    await db.runAsync('DELETE FROM lessons WHERE id = ?;', 'lesson-es-1');
+    const vocabAfterLessonDelete = await db.getFirstAsync<{ lesson_id: string | null }>(
+      'SELECT lesson_id FROM vocabulary WHERE id = ?;',
+      'vocab-1',
+    );
+    const quizAfterLessonDelete = await db.getFirstAsync<{ lesson_id: string | null }>(
+      'SELECT lesson_id FROM quizzes WHERE id = ?;',
+      'quiz-1',
+    );
+    expect(vocabAfterLessonDelete?.lesson_id).toBeNull();
+    expect(quizAfterLessonDelete?.lesson_id).toBeNull();
+
+    // Deleting language cascades to dependent rows and clears user_settings.selected_language_id.
+    await db.runAsync('DELETE FROM languages WHERE id = ?;', 'lang-es');
+    const remainingCourses = await db.getFirstAsync<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM courses;',
+    );
+    const remainingVocab = await db.getFirstAsync<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM vocabulary;',
+    );
+    const remainingQuestions = await db.getFirstAsync<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM quiz_questions;',
+    );
+    const settingsRow = await db.getFirstAsync<{ selected_language_id: string | null }>(
+      'SELECT selected_language_id FROM user_settings WHERE id = 1;',
+    );
+
+    expect(remainingCourses?.count).toBe(0);
+    expect(remainingVocab?.count).toBe(0);
+    expect(remainingQuestions?.count).toBe(0);
+    expect(settingsRow?.selected_language_id).toBeNull();
+  });
+
+  it('enforces CHECK constraints on domain tables', async () => {
+    await initializeDatabase({ client: db });
+    const now = new Date().toISOString();
+
+    await expect(
+      db.runAsync(
+        `INSERT INTO languages (id, code, name, native_name, direction, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?);`,
+        'lang-invalid',
+        'xx',
+        'Invalid',
+        'Invalid',
+        'diagonal',
+        now,
+        now,
+      ),
+    ).rejects.toThrow(/CHECK/i);
+
+    await expect(
+      db.runAsync(
+        `INSERT INTO user_settings (id, updated_at) VALUES (2, ?);`,
+        now,
+      ),
+    ).rejects.toThrow(/CHECK/i);
+  });
+
+  it('rolls back transactional writes when an error occurs mid-transaction', async () => {
+    await initializeDatabase({ client: db });
+    const now = new Date().toISOString();
+
+    await expect(
+      runInTransaction(
+        db,
+        async () => {
+          await db.runAsync(
+            `INSERT INTO languages (id, code, name, native_name, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?);`,
+            'lang-it',
+            'it',
+            'Italian',
+            'Italiano',
+            now,
+            now,
+          );
+          throw new Error('Simulated mid-transaction failure');
+        },
+        'Test rollback transaction',
+      ),
+    ).rejects.toBeInstanceOf(DatabaseError);
+
+    const row = await db.getFirstAsync<{ id: string }>(
+      'SELECT id FROM languages WHERE id = ?;',
+      'lang-it',
+    );
+    expect(row).toBeNull();
+  });
+
+  it('reports missing tables during verification', async () => {
+    await initializeDatabase({ client: db });
+    await db.execAsync('DROP TABLE quiz_questions;');
+
+    const health = await verifyDatabaseInitialization(db);
+    expect(health.initialized).toBe(false);
+    expect(health.missingTables).toContain('quiz_questions');
+  });
+});

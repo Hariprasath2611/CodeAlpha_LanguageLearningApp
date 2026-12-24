@@ -31,7 +31,15 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
+
+# local database artifacts
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
 
 # typescript
 *.tsbuildinfo

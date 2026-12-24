@@ -3,6 +3,7 @@ import {
   DEFAULT_LANGUAGES,
   DEFAULT_USER_SETTINGS,
   DEVELOPMENT_SAMPLE_COURSES,
+  DEVELOPMENT_SAMPLE_LESSONS,
 } from '../constants';
 import { runInTransaction } from './connection';
 import type { DatabaseClient } from './types';
@@ -93,6 +94,43 @@ export async function seedDevelopmentCourses(db: DatabaseClient): Promise<void> 
   );
 }
 
+/**
+ * Seeds realistic development sample lessons linked to starter courses.
+ * Idempotent via INSERT OR IGNORE so user modifications are preserved.
+ */
+export async function seedDevelopmentLessons(db: DatabaseClient): Promise<void> {
+  const now = new Date().toISOString();
+
+  await runInTransaction(
+    db,
+    async () => {
+      for (const lesson of DEVELOPMENT_SAMPLE_LESSONS) {
+        await db.runAsync(
+          `INSERT OR IGNORE INTO ${DATABASE_TABLES.lessons} (
+            id, course_id, title, summary, content, lesson_type, lesson_number,
+            difficulty_level, estimated_minutes, is_published, sort_order,
+            created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+          lesson.id,
+          lesson.courseId,
+          lesson.title,
+          lesson.description,
+          lesson.content,
+          lesson.lessonType,
+          lesson.lessonNumber,
+          lesson.level,
+          lesson.estimatedMinutes,
+          lesson.isPublished ? 1 : 0,
+          lesson.sortOrder,
+          now,
+          now,
+        );
+      }
+    },
+    'Seed development lessons',
+  );
+}
+
 export async function seedDefaultData(
   db: DatabaseClient,
   options: SeedOptions = {},
@@ -101,5 +139,6 @@ export async function seedDefaultData(
 
   if (options.includeSampleData ?? true) {
     await seedDevelopmentCourses(db);
+    await seedDevelopmentLessons(db);
   }
 }

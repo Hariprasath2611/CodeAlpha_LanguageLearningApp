@@ -8,7 +8,9 @@ import type {
   LanguageProgressSummary,
   LearningProgress,
   Lesson,
+  LessonFilterOptions,
   UpdateCourseInput,
+  UpdateLessonInput,
   UpsertLearningProgressInput,
   Vocabulary,
 } from '../models';
@@ -39,10 +41,17 @@ export interface CourseService {
 }
 
 export interface LessonService {
-  listLessonsForCourse(courseId: string): Promise<Lesson[]>;
+  listLessonsForCourse(courseId: string, options?: LessonFilterOptions): Promise<Lesson[]>;
+  listAllLessons(options?: LessonFilterOptions): Promise<Lesson[]>;
   getLessonById(lessonId: string): Promise<Lesson | null>;
+  getLessonCount(courseId: string, options?: LessonFilterOptions): Promise<number>;
+  lessonExists(lessonId: string): Promise<boolean>;
+  getNextLesson(lessonId: string, options?: LessonFilterOptions): Promise<Lesson | null>;
+  getPreviousLesson(lessonId: string, options?: LessonFilterOptions): Promise<Lesson | null>;
   createLesson(input: CreateLessonInput): Promise<Lesson>;
+  updateLesson(lessonId: string, input: UpdateLessonInput): Promise<Lesson>;
   deleteLesson(lessonId: string): Promise<boolean>;
+  reorderLessons(courseId: string, orderedLessonIds: readonly string[]): Promise<Lesson[]>;
 }
 
 export interface VocabularyService {

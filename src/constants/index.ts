@@ -4,4 +4,5 @@ export {
   REQUIRED_DATABASE_TABLES,
 } from './database';
 export type { DatabaseTableName } from './database';
+export { DEFAULT_LANGUAGES, DEFAULT_USER_SETTINGS } from './languages';
 export { COLORS, RADII, SPACING, TYPOGRAPHY } from './theme';

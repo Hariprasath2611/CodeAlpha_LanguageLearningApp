@@ -3,6 +3,7 @@ import type {
   LanguageDirection,
   LessonType,
   PartOfSpeech,
+  TextScalePreference,
   ThemePreference,
 } from '../models';
 import { ValidationError } from '../utils';
@@ -149,5 +150,15 @@ export function assertThemePreference(value: unknown): ThemePreference {
   throw new ValidationError(
     `Invalid theme preference "${String(value)}". Expected "system", "light", or "dark".`,
     { fieldName: 'themePreference', value },
+  );
+}
+
+export function assertTextScalePreference(value: unknown): TextScalePreference {
+  if (value === 'small' || value === 'normal' || value === 'large') {
+    return value;
+  }
+  throw new ValidationError(
+    `Invalid text scale preference "${String(value)}". Expected "small", "normal", or "large".`,
+    { fieldName: 'textScalePreference', value },
   );
 }

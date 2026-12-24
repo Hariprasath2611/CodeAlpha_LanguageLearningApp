@@ -45,15 +45,19 @@ export async function seedProductionDefaults(db: DatabaseClient): Promise<void> 
 
       await db.runAsync(
         `INSERT OR IGNORE INTO ${DATABASE_TABLES.userSettings} (
-          id, selected_language_id, daily_goal_minutes,
-          notifications_enabled, sound_effects_enabled, theme_preference, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?);`,
+          id, selected_language_id, daily_goal_minutes, preferred_difficulty,
+          reminder_enabled, notifications_enabled, sound_effects_enabled,
+          theme_preference, text_scale_preference, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
         DEFAULT_USER_SETTINGS.id,
         DEFAULT_USER_SETTINGS.selectedLanguageId,
         DEFAULT_USER_SETTINGS.dailyGoalMinutes,
+        DEFAULT_USER_SETTINGS.preferredDifficulty,
+        DEFAULT_USER_SETTINGS.reminderEnabled ? 1 : 0,
         DEFAULT_USER_SETTINGS.notificationsEnabled ? 1 : 0,
         DEFAULT_USER_SETTINGS.soundEffectsEnabled ? 1 : 0,
         DEFAULT_USER_SETTINGS.themePreference,
+        DEFAULT_USER_SETTINGS.textScalePreference,
         now,
       );
     },

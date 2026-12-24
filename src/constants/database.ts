@@ -1,6 +1,6 @@
 export const DATABASE_CONFIG = {
   name: 'codealpha_language_learning.db',
-  schemaVersion: 5,
+  schemaVersion: 6,
   settingsRowId: 1,
 } as const;
 

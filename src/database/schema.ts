@@ -232,3 +232,16 @@ CREATE TABLE IF NOT EXISTS ${DATABASE_TABLES.vocabularyProgress} (
 CREATE INDEX IF NOT EXISTS idx_vocabulary_progress_status
   ON ${DATABASE_TABLES.vocabularyProgress} (status, last_reviewed_at);
 `;
+
+export const MIGRATE_V6_USER_PREFERENCES_SQL = `
+ALTER TABLE ${DATABASE_TABLES.userSettings}
+  ADD COLUMN preferred_difficulty TEXT NOT NULL DEFAULT 'beginner'
+  CHECK (preferred_difficulty IN ('beginner', 'elementary', 'intermediate', 'advanced'));
+
+ALTER TABLE ${DATABASE_TABLES.userSettings}
+  ADD COLUMN reminder_enabled INTEGER NOT NULL DEFAULT 0 CHECK (reminder_enabled IN (0, 1));
+
+ALTER TABLE ${DATABASE_TABLES.userSettings}
+  ADD COLUMN text_scale_preference TEXT NOT NULL DEFAULT 'normal'
+  CHECK (text_scale_preference IN ('small', 'normal', 'large'));
+`;

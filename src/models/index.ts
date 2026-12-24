@@ -33,7 +33,12 @@ export type {
   QuizQuestion,
   QuizQuestionType,
 } from './quiz';
-export type { ThemePreference, UpdateUserSettingsInput, UserSettings } from './userSettings';
+export type {
+  TextScalePreference,
+  ThemePreference,
+  UpdateUserSettingsInput,
+  UserSettings,
+} from './userSettings';
 export type {
   CreateVocabularyInput,
   PartOfSpeech,

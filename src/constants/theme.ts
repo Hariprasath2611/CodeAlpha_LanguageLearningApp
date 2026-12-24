@@ -9,15 +9,46 @@ export const COLORS = {
   border: '#DFE3E8',
   textPrimary: '#1A202C',
   textSecondary: '#4A5568',
-  textMuted: '#718096',
+  textMuted: '#64748B',
   textOnPrimary: '#FFFFFF',
-  success: '#2F855A',
+  success: '#276749',
   successLight: '#E6F4EA',
-  warning: '#B7791F',
+  warning: '#975A16',
   warningLight: '#FEF3C7',
   error: '#C53030',
   errorLight: '#FDE8E8',
 } as const;
+
+export type AppColors = { [K in keyof typeof COLORS]: string };
+
+export const DARK_COLORS: AppColors = {
+  primary: '#3BA99C',
+  primaryDark: '#5EC4B6',
+  primaryLight: '#1B3A36',
+  accent: '#F09D82',
+  background: '#11161A',
+  surface: '#1A2228',
+  surfaceAlt: '#243039',
+  border: '#32414D',
+  textPrimary: '#F1F5F9',
+  textSecondary: '#CBD5E1',
+  textMuted: '#94A3B8',
+  textOnPrimary: '#0B1412',
+  success: '#48BB78',
+  successLight: '#163526',
+  warning: '#ECC94B',
+  warningLight: '#3D3014',
+  error: '#FC8181',
+  errorLight: '#3D1A1A',
+};
+
+export const TEXT_SCALE_MULTIPLIERS = {
+  small: 0.9,
+  normal: 1,
+  large: 1.15,
+} as const;
+
+export const MIN_TOUCH_TARGET = 44;
 
 export const SPACING = {
   xs: 4,
@@ -62,3 +93,7 @@ export const TYPOGRAPHY = {
     lineHeight: 16,
   },
 } as const;
+
+export function getThemeColors(resolvedScheme: 'light' | 'dark'): AppColors {
+  return resolvedScheme === 'dark' ? DARK_COLORS : COLORS;
+}

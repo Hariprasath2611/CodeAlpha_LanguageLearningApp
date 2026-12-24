@@ -1,12 +1,20 @@
 import { DATABASE_CONFIG, DATABASE_TABLES, DEFAULT_USER_SETTINGS } from '../constants';
-import type { DatabaseClient } from '../database';
-import type { ThemePreference, UpdateUserSettingsInput, UserSettings } from '../models';
+import { runInTransaction, type DatabaseClient } from '../database';
+import type {
+  DifficultyLevel,
+  TextScalePreference,
+  ThemePreference,
+  UpdateUserSettingsInput,
+  UserSettings,
+} from '../models';
 import {
   ValidationError,
   assertPositiveInteger,
   classifySqliteError,
 } from '../utils';
 import {
+  assertDifficultyLevel,
+  assertTextScalePreference,
   assertThemePreference,
   nowIso,
   toBoolean,
@@ -18,15 +26,19 @@ interface UserSettingsRow {
   id: number;
   selected_language_id: string | null;
   daily_goal_minutes: number;
+  preferred_difficulty: DifficultyLevel;
+  reminder_enabled: number;
   notifications_enabled: number;
   sound_effects_enabled: number;
   theme_preference: ThemePreference;
+  text_scale_preference: TextScalePreference;
   updated_at: string;
 }
 
 const SETTINGS_COLUMNS = `
-  id, selected_language_id, daily_goal_minutes,
-  notifications_enabled, sound_effects_enabled, theme_preference, updated_at
+  id, selected_language_id, daily_goal_minutes, preferred_difficulty,
+  reminder_enabled, notifications_enabled, sound_effects_enabled,
+  theme_preference, text_scale_preference, updated_at
 `;
 
 function mapSettingsRow(row: UserSettingsRow): UserSettings {
@@ -34,9 +46,12 @@ function mapSettingsRow(row: UserSettingsRow): UserSettings {
     id: row.id,
     selectedLanguageId: row.selected_language_id,
     dailyGoalMinutes: row.daily_goal_minutes,
+    preferredDifficulty: row.preferred_difficulty,
+    reminderEnabled: toBoolean(row.reminder_enabled),
     notificationsEnabled: toBoolean(row.notifications_enabled),
     soundEffectsEnabled: toBoolean(row.sound_effects_enabled),
     themePreference: row.theme_preference,
+    textScalePreference: row.text_scale_preference,
     updatedAt: row.updated_at,
   };
 }
@@ -48,15 +63,19 @@ export class SqliteUserSettingsRepository implements UserSettingsRepository {
     try {
       await this.db.runAsync(
         `INSERT OR IGNORE INTO ${DATABASE_TABLES.userSettings} (
-          id, selected_language_id, daily_goal_minutes,
-          notifications_enabled, sound_effects_enabled, theme_preference, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?);`,
+          id, selected_language_id, daily_goal_minutes, preferred_difficulty,
+          reminder_enabled, notifications_enabled, sound_effects_enabled,
+          theme_preference, text_scale_preference, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
         DATABASE_CONFIG.settingsRowId,
         DEFAULT_USER_SETTINGS.selectedLanguageId,
         DEFAULT_USER_SETTINGS.dailyGoalMinutes,
+        DEFAULT_USER_SETTINGS.preferredDifficulty,
+        toSqliteBoolean(DEFAULT_USER_SETTINGS.reminderEnabled),
         toSqliteBoolean(DEFAULT_USER_SETTINGS.notificationsEnabled),
         toSqliteBoolean(DEFAULT_USER_SETTINGS.soundEffectsEnabled),
         DEFAULT_USER_SETTINGS.themePreference,
+        DEFAULT_USER_SETTINGS.textScalePreference,
         nowIso(),
       );
 
@@ -131,6 +150,16 @@ export class SqliteUserSettingsRepository implements UserSettingsRepository {
       });
     }
 
+    const preferredDifficulty =
+      input.preferredDifficulty !== undefined
+        ? assertDifficultyLevel(input.preferredDifficulty)
+        : current.preferredDifficulty;
+
+    const reminderEnabled =
+      input.reminderEnabled !== undefined
+        ? Boolean(input.reminderEnabled)
+        : current.reminderEnabled;
+
     const notificationsEnabled =
       input.notificationsEnabled !== undefined
         ? Boolean(input.notificationsEnabled)
@@ -146,30 +175,65 @@ export class SqliteUserSettingsRepository implements UserSettingsRepository {
         ? assertThemePreference(input.themePreference)
         : current.themePreference;
 
+    const textScalePreference =
+      input.textScalePreference !== undefined
+        ? assertTextScalePreference(input.textScalePreference)
+        : current.textScalePreference;
+
     const updatedAt = nowIso();
 
     try {
-      await this.db.runAsync(
-        `UPDATE ${DATABASE_TABLES.userSettings}
-         SET selected_language_id = ?,
-             daily_goal_minutes = ?,
-             notifications_enabled = ?,
-             sound_effects_enabled = ?,
-             theme_preference = ?,
-             updated_at = ?
-         WHERE id = ?;`,
-        selectedLanguageId === null ? null : selectedLanguageId.trim(),
-        dailyGoalMinutes,
-        toSqliteBoolean(notificationsEnabled),
-        toSqliteBoolean(soundEffectsEnabled),
-        themePreference,
-        updatedAt,
-        DATABASE_CONFIG.settingsRowId,
+      await runInTransaction(
+        this.db,
+        async () => {
+          await this.db.runAsync(
+            `UPDATE ${DATABASE_TABLES.userSettings}
+             SET selected_language_id = ?,
+                 daily_goal_minutes = ?,
+                 preferred_difficulty = ?,
+                 reminder_enabled = ?,
+                 notifications_enabled = ?,
+                 sound_effects_enabled = ?,
+                 theme_preference = ?,
+                 text_scale_preference = ?,
+                 updated_at = ?
+             WHERE id = ?;`,
+            selectedLanguageId === null ? null : selectedLanguageId.trim(),
+            dailyGoalMinutes,
+            preferredDifficulty,
+            toSqliteBoolean(reminderEnabled),
+            toSqliteBoolean(notificationsEnabled),
+            toSqliteBoolean(soundEffectsEnabled),
+            themePreference,
+            textScalePreference,
+            updatedAt,
+            DATABASE_CONFIG.settingsRowId,
+          );
+        },
+        'Update user settings',
       );
     } catch (error) {
       throw classifySqliteError(error, 'Failed to update user settings');
     }
 
     return this.ensureSettings();
+  }
+
+  async resetSettings(
+    options: { preserveSelectedLanguage?: boolean } = {},
+  ): Promise<UserSettings> {
+    const current = await this.ensureSettings();
+    const preserveSelectedLanguage = options.preserveSelectedLanguage ?? true;
+
+    return this.updateSettings({
+      selectedLanguageId: preserveSelectedLanguage ? current.selectedLanguageId : null,
+      dailyGoalMinutes: DEFAULT_USER_SETTINGS.dailyGoalMinutes,
+      preferredDifficulty: DEFAULT_USER_SETTINGS.preferredDifficulty,
+      reminderEnabled: DEFAULT_USER_SETTINGS.reminderEnabled,
+      notificationsEnabled: DEFAULT_USER_SETTINGS.notificationsEnabled,
+      soundEffectsEnabled: DEFAULT_USER_SETTINGS.soundEffectsEnabled,
+      themePreference: DEFAULT_USER_SETTINGS.themePreference,
+      textScalePreference: DEFAULT_USER_SETTINGS.textScalePreference,
+    });
   }
 }

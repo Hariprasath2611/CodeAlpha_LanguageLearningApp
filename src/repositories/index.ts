@@ -4,6 +4,7 @@ export {
   assertLanguageDirection,
   assertLessonType,
   assertPartOfSpeech,
+  assertTextScalePreference,
   assertThemePreference,
   buildCourseId,
   buildLanguageId,

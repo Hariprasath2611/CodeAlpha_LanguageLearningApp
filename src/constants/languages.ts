@@ -81,7 +81,10 @@ export const DEFAULT_USER_SETTINGS = {
   id: 1,
   selectedLanguageId: null,
   dailyGoalMinutes: 15,
+  preferredDifficulty: 'beginner' as const,
+  reminderEnabled: false,
   notificationsEnabled: true,
   soundEffectsEnabled: true,
   themePreference: 'system' as const,
+  textScalePreference: 'normal' as const,
 } as const;

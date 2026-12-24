@@ -45,6 +45,7 @@ export interface UserSettingsRepository {
   setSelectedLanguageId(languageId: string | null): Promise<UserSettings>;
   clearSelectedLanguage(): Promise<UserSettings>;
   updateSettings(input: UpdateUserSettingsInput): Promise<UserSettings>;
+  resetSettings(options?: { preserveSelectedLanguage?: boolean }): Promise<UserSettings>;
 }
 
 export interface CourseRepository {

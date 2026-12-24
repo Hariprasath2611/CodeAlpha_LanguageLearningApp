@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { UpdateUserSettingsInput, UserSettings } from '../models';
 import type { SettingsService } from '../services';
@@ -30,50 +30,66 @@ export function useUserSettings(settingsService: SettingsService): UserSettingsS
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const savingRef = useRef(false);
+  const requestIdRef = useRef(0);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    let active = true;
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
 
     settingsService
       .getSettings()
       .then((loaded) => {
-        if (!active) {
+        if (!mountedRef.current || requestIdRef.current !== requestId) {
           return;
         }
         setSettings(loaded);
         setError(null);
       })
       .catch((err: unknown) => {
-        if (!active) {
+        if (!mountedRef.current || requestIdRef.current !== requestId) {
           return;
         }
         setError(getUserFriendlyErrorMessage(err));
       })
       .finally(() => {
-        if (!active) {
+        if (!mountedRef.current || requestIdRef.current !== requestId) {
           return;
         }
         setIsLoading(false);
         setHasLoaded(true);
       });
-
-    return () => {
-      active = false;
-    };
   }, [settingsService]);
 
   const refresh = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
+    if (mountedRef.current) {
+      setIsLoading(true);
+      setError(null);
+    }
 
     try {
       const loaded = await settingsService.getSettings();
-      setSettings(loaded);
+      if (mountedRef.current && requestIdRef.current === requestId) {
+        setSettings(loaded);
+      }
     } catch (err) {
-      setError(getUserFriendlyErrorMessage(err));
+      if (mountedRef.current && requestIdRef.current === requestId) {
+        setError(getUserFriendlyErrorMessage(err));
+      }
     } finally {
-      setIsLoading(false);
-      setHasLoaded(true);
+      if (mountedRef.current && requestIdRef.current === requestId) {
+        setIsLoading(false);
+        setHasLoaded(true);
+      }
     }
   }, [settingsService]);
 
@@ -87,21 +103,29 @@ export function useUserSettings(settingsService: SettingsService): UserSettingsS
       }
 
       savingRef.current = true;
-      setIsSaving(true);
-      setError(null);
-      setFeedback(null);
+      if (mountedRef.current) {
+        setIsSaving(true);
+        setError(null);
+        setFeedback(null);
+      }
 
       try {
         const updated = await settingsService.updateSettings(input);
-        setSettings(updated);
-        setFeedback(feedbackMessage);
+        if (mountedRef.current) {
+          setSettings(updated);
+          setFeedback(feedbackMessage);
+        }
         return updated;
       } catch (err) {
-        setError(getUserFriendlyErrorMessage(err));
+        if (mountedRef.current) {
+          setError(getUserFriendlyErrorMessage(err));
+        }
         return null;
       } finally {
         savingRef.current = false;
-        setIsSaving(false);
+        if (mountedRef.current) {
+          setIsSaving(false);
+        }
       }
     },
     [settingsService],
@@ -116,21 +140,29 @@ export function useUserSettings(settingsService: SettingsService): UserSettingsS
       }
 
       savingRef.current = true;
-      setIsSaving(true);
-      setError(null);
-      setFeedback(null);
+      if (mountedRef.current) {
+        setIsSaving(true);
+        setError(null);
+        setFeedback(null);
+      }
 
       try {
         const reset = await settingsService.resetPreferences(options);
-        setSettings(reset);
-        setFeedback('Preferences reset to defaults.');
+        if (mountedRef.current) {
+          setSettings(reset);
+          setFeedback('Preferences reset to defaults.');
+        }
         return reset;
       } catch (err) {
-        setError(getUserFriendlyErrorMessage(err));
+        if (mountedRef.current) {
+          setError(getUserFriendlyErrorMessage(err));
+        }
         return null;
       } finally {
         savingRef.current = false;
-        setIsSaving(false);
+        if (mountedRef.current) {
+          setIsSaving(false);
+        }
       }
     },
     [settingsService],
@@ -140,16 +172,30 @@ export function useUserSettings(settingsService: SettingsService): UserSettingsS
     setFeedback(null);
   }, []);
 
-  return {
-    settings,
-    isLoading,
-    hasLoaded,
-    isSaving,
-    error,
-    feedback,
-    updateSettings,
-    resetPreferences,
-    clearFeedback,
-    refresh,
-  };
+  return useMemo(
+    () => ({
+      settings,
+      isLoading,
+      hasLoaded,
+      isSaving,
+      error,
+      feedback,
+      updateSettings,
+      resetPreferences,
+      clearFeedback,
+      refresh,
+    }),
+    [
+      clearFeedback,
+      error,
+      feedback,
+      hasLoaded,
+      isLoading,
+      isSaving,
+      refresh,
+      resetPreferences,
+      settings,
+      updateSettings,
+    ],
+  );
 }

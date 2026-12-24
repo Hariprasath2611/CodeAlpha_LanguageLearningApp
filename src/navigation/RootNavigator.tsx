@@ -10,16 +10,19 @@ import type { Lesson, ProgressStatus } from '../models';
 import {
   CourseDetailsScreen,
   CourseDiscoveryScreen,
+  FlashcardPracticeScreen,
   HomeScreen,
   LanguageSelectionScreen,
   LessonDetailsScreen,
   LessonListScreen,
+  VocabularyListScreen,
 } from '../screens';
 import type {
   CourseService,
   LanguageService,
   LearningProgressService,
   LessonService,
+  VocabularyService,
 } from '../services';
 import { logger } from '../utils';
 import type { RootStackParamList } from './types';
@@ -30,6 +33,7 @@ interface RootNavigatorProps {
   readonly languageService: LanguageService;
   readonly courseService: CourseService;
   readonly lessonService: LessonService;
+  readonly vocabularyService: VocabularyService;
   readonly learningProgressService: LearningProgressService;
   readonly databaseHealth: DatabaseHealthReport | null;
 }
@@ -81,7 +85,9 @@ interface LessonDetailsRouteContainerProps {
   readonly courseTitle?: string;
   readonly courseService: CourseService;
   readonly lessonService: LessonService;
+  readonly vocabularyService: VocabularyService;
   readonly learningProgressService: LearningProgressService;
+  readonly onPracticeVocabulary: (lesson: Lesson) => void;
   readonly onNavigateToLesson: (lesson: Lesson) => void;
   readonly onBack: () => void;
 }
@@ -92,12 +98,15 @@ function LessonDetailsRouteContainer({
   courseTitle,
   courseService,
   lessonService,
+  vocabularyService,
   learningProgressService,
+  onPracticeVocabulary,
   onNavigateToLesson,
   onBack,
 }: LessonDetailsRouteContainerProps) {
   const [status, setStatus] = useState<ProgressStatus>('not_started');
   const [languageId, setLanguageId] = useState<string | null>(null);
+  const [vocabularyCount, setVocabularyCount] = useState<number>(0);
   const [isUpdating, setIsUpdating] = useState(false);
 
   useEffect(() => {
@@ -105,8 +114,16 @@ function LessonDetailsRouteContainer({
 
     async function syncLessonStart(): Promise<void> {
       try {
-        const course = await courseService.getCourseById(courseId);
-        if (!active || !course) {
+        const [course, vocabCount] = await Promise.all([
+          courseService.getCourseById(courseId),
+          vocabularyService.getVocabularyCount({ lessonId }),
+        ]);
+        if (!active) {
+          return;
+        }
+        setVocabularyCount(vocabCount);
+
+        if (!course) {
           return;
         }
         setLanguageId(course.languageId);
@@ -134,7 +151,7 @@ function LessonDetailsRouteContainer({
     return () => {
       active = false;
     };
-  }, [courseId, courseService, learningProgressService, lessonId, lessonService]);
+  }, [courseId, courseService, learningProgressService, lessonId, lessonService, vocabularyService]);
 
   const handleMarkCompleted = useCallback(
     async (lesson: Lesson) => {
@@ -169,7 +186,9 @@ function LessonDetailsRouteContainer({
       lessonService={lessonService}
       completionStatus={status}
       isUpdatingProgress={isUpdating}
+      vocabularyCount={vocabularyCount}
       onMarkCompleted={handleMarkCompleted}
+      onPracticeVocabulary={onPracticeVocabulary}
       onNavigateToLesson={onNavigateToLesson}
       onBack={onBack}
     />
@@ -180,6 +199,7 @@ export function RootNavigator({
   languageService,
   courseService,
   lessonService,
+  vocabularyService,
   learningProgressService,
   databaseHealth,
 }: RootNavigatorProps) {
@@ -230,8 +250,10 @@ export function RootNavigator({
             <HomeScreen
               selectedLanguage={selectedLanguage}
               courseService={courseService}
+              vocabularyService={vocabularyService}
               databaseHealth={databaseHealth}
               onExploreCourses={() => navigation.navigate('CourseDiscovery')}
+              onBrowseVocabulary={() => navigation.navigate('VocabularyList')}
               onChangeLanguage={() => navigation.navigate('LanguageSelection')}
             />
           )}
@@ -291,7 +313,14 @@ export function RootNavigator({
               courseTitle={route.params.courseTitle}
               courseService={courseService}
               lessonService={lessonService}
+              vocabularyService={vocabularyService}
               learningProgressService={learningProgressService}
+              onPracticeVocabulary={(lesson) =>
+                navigation.navigate('VocabularyList', {
+                  lessonId: lesson.id,
+                  title: lesson.title,
+                })
+              }
               onNavigateToLesson={(target) =>
                 navigation.replace('LessonDetails', {
                   courseId: target.courseId,
@@ -299,6 +328,34 @@ export function RootNavigator({
                   courseTitle: route.params.courseTitle,
                 })
               }
+              onBack={() => navigation.goBack()}
+            />
+          )}
+        </Stack.Screen>
+        <Stack.Screen name="VocabularyList" options={{ title: 'Vocabulary' }}>
+          {({ route, navigation }) => (
+            <VocabularyListScreen
+              vocabularyService={vocabularyService}
+              selectedLanguage={selectedLanguage}
+              lessonId={route.params?.lessonId}
+              title={route.params?.title}
+              onStartFlashcards={() =>
+                navigation.navigate('FlashcardPractice', {
+                  lessonId: route.params?.lessonId,
+                  title: route.params?.title,
+                })
+              }
+              onChooseLanguage={() => navigation.navigate('LanguageSelection')}
+            />
+          )}
+        </Stack.Screen>
+        <Stack.Screen name="FlashcardPractice" options={{ title: 'Flashcards' }}>
+          {({ route, navigation }) => (
+            <FlashcardPracticeScreen
+              vocabularyService={vocabularyService}
+              selectedLanguage={selectedLanguage}
+              lessonId={route.params?.lessonId}
+              title={route.params?.title}
               onBack={() => navigation.goBack()}
             />
           )}

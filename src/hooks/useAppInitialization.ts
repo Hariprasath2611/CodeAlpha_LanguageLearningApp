@@ -7,15 +7,18 @@ import {
   SqliteLearningProgressRepository,
   SqliteLessonRepository,
   SqliteUserSettingsRepository,
+  SqliteVocabularyRepository,
 } from '../repositories';
 import {
   DefaultCourseService,
   DefaultLearningProgressService,
   DefaultLessonService,
+  DefaultVocabularyService,
   LanguageService,
   type CourseService,
   type LearningProgressService,
   type LessonService,
+  type VocabularyService,
 } from '../services';
 import type { AsyncStatus } from '../types';
 import { getUserFriendlyErrorMessage, logger } from '../utils';
@@ -27,6 +30,7 @@ export interface AppInitializationState {
   readonly languageService: LanguageService | null;
   readonly courseService: CourseService | null;
   readonly lessonService: LessonService | null;
+  readonly vocabularyService: VocabularyService | null;
   readonly learningProgressService: LearningProgressService | null;
   readonly retry: () => void;
 }
@@ -38,6 +42,7 @@ export function useAppInitialization(): AppInitializationState {
   const [languageService, setLanguageService] = useState<LanguageService | null>(null);
   const [courseService, setCourseService] = useState<CourseService | null>(null);
   const [lessonService, setLessonService] = useState<LessonService | null>(null);
+  const [vocabularyService, setVocabularyService] = useState<VocabularyService | null>(null);
   const [learningProgressService, setLearningProgressService] =
     useState<LearningProgressService | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -55,11 +60,17 @@ export function useAppInitialization(): AppInitializationState {
         const settingsRepo = new SqliteUserSettingsRepository(result.db);
         const courseRepo = new SqliteCourseRepository(result.db);
         const lessonRepo = new SqliteLessonRepository(result.db);
+        const vocabularyRepo = new SqliteVocabularyRepository(result.db);
         const progressRepo = new SqliteLearningProgressRepository(result.db);
 
         const langService = new LanguageService(languageRepo, settingsRepo);
         const nextCourseService = new DefaultCourseService(courseRepo, languageRepo);
         const nextLessonService = new DefaultLessonService(lessonRepo, courseRepo);
+        const nextVocabularyService = new DefaultVocabularyService(
+          vocabularyRepo,
+          languageRepo,
+          lessonRepo,
+        );
         const nextProgressService = new DefaultLearningProgressService(progressRepo, lessonRepo);
 
         if (!active) {
@@ -70,6 +81,7 @@ export function useAppInitialization(): AppInitializationState {
         setLanguageService(langService);
         setCourseService(nextCourseService);
         setLessonService(nextLessonService);
+        setVocabularyService(nextVocabularyService);
         setLearningProgressService(nextProgressService);
         setStatus('success');
       } catch (err) {
@@ -100,6 +112,7 @@ export function useAppInitialization(): AppInitializationState {
     languageService,
     courseService,
     lessonService,
+    vocabularyService,
     learningProgressService,
     retry,
   };

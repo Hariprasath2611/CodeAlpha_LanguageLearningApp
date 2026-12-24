@@ -18,7 +18,9 @@ interface LessonDetailsScreenProps {
   readonly lessonService: LessonService;
   readonly completionStatus?: ProgressStatus;
   readonly isUpdatingProgress?: boolean;
+  readonly vocabularyCount?: number;
   readonly onMarkCompleted?: (lesson: Lesson) => Promise<void>;
+  readonly onPracticeVocabulary?: (lesson: Lesson) => void;
   readonly onNavigateToLesson: (lesson: Lesson) => void;
   readonly onBack: () => void;
 }
@@ -33,7 +35,9 @@ export function LessonDetailsScreen({
   lessonService,
   completionStatus = 'not_started',
   isUpdatingProgress = false,
+  vocabularyCount = 0,
   onMarkCompleted,
+  onPracticeVocabulary,
   onNavigateToLesson,
   onBack,
 }: LessonDetailsScreenProps) {
@@ -163,6 +167,18 @@ export function LessonDetailsScreen({
             : 'Detailed practice content for this lesson will be added soon.'}
         </Text>
       </View>
+
+      {onPracticeVocabulary && vocabularyCount > 0 ? (
+        <Pressable
+          style={styles.vocabButton}
+          onPress={() => onPracticeVocabulary(lesson)}
+          accessibilityRole="button"
+        >
+          <Text style={styles.vocabButtonText}>
+            Practice Lesson Vocabulary ({vocabularyCount})
+          </Text>
+        </Pressable>
+      ) : null}
 
       {onMarkCompleted ? (
         <Pressable
@@ -333,6 +349,18 @@ const styles = StyleSheet.create({
     borderRadius: RADII.md,
     alignItems: 'center',
     marginBottom: SPACING.lg,
+  },
+  vocabButton: {
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+    paddingVertical: SPACING.md,
+    borderRadius: RADII.md,
+    alignItems: 'center',
+    marginBottom: SPACING.md,
+  },
+  vocabButtonText: {
+    ...TYPOGRAPHY.subtitle,
+    color: COLORS.primary,
   },
   completeButtonDone: {
     backgroundColor: COLORS.successLight,

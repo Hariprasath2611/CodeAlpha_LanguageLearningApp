@@ -5,24 +5,29 @@ import { EmptyStateView } from '../components';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../constants';
 import type { DatabaseHealthReport } from '../database';
 import type { Language } from '../models';
-import type { CourseService } from '../services';
+import type { CourseService, VocabularyService } from '../services';
 
 interface HomeScreenProps {
   readonly selectedLanguage: Language | null;
   readonly courseService: CourseService;
+  readonly vocabularyService: VocabularyService;
   readonly databaseHealth: DatabaseHealthReport | null;
   readonly onExploreCourses: () => void;
+  readonly onBrowseVocabulary: () => void;
   readonly onChangeLanguage: () => void;
 }
 
 export function HomeScreen({
   selectedLanguage,
   courseService,
+  vocabularyService,
   databaseHealth,
   onExploreCourses,
+  onBrowseVocabulary,
   onChangeLanguage,
 }: HomeScreenProps) {
   const [courseCount, setCourseCount] = useState<number | null>(null);
+  const [vocabularyCount, setVocabularyCount] = useState<number | null>(null);
 
   useEffect(() => {
     if (!selectedLanguage) {
@@ -30,23 +35,27 @@ export function HomeScreen({
     }
 
     let active = true;
-    courseService
-      .listActiveCourses(selectedLanguage.id)
-      .then((courses) => {
+    Promise.all([
+      courseService.listActiveCourses(selectedLanguage.id),
+      vocabularyService.getVocabularyCount({ languageId: selectedLanguage.id }),
+    ])
+      .then(([courses, vocabCount]) => {
         if (active) {
           setCourseCount(courses.length);
+          setVocabularyCount(vocabCount);
         }
       })
       .catch(() => {
         if (active) {
           setCourseCount(null);
+          setVocabularyCount(null);
         }
       });
 
     return () => {
       active = false;
     };
-  }, [courseService, selectedLanguage]);
+  }, [courseService, selectedLanguage, vocabularyService]);
 
   if (!selectedLanguage) {
     return (
@@ -88,10 +97,22 @@ export function HomeScreen({
 
           <Pressable
             style={styles.secondaryButton}
+            onPress={onBrowseVocabulary}
+            accessibilityRole="button"
+          >
+            <Text style={styles.secondaryButtonText}>
+              {vocabularyCount !== null
+                ? `Browse Vocabulary (${vocabularyCount})`
+                : 'Browse Vocabulary'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.tertiaryButton}
             onPress={onChangeLanguage}
             accessibilityRole="button"
           >
-            <Text style={styles.secondaryButtonText}>Change Language</Text>
+            <Text style={styles.tertiaryButtonText}>Change Language</Text>
           </Pressable>
         </View>
       </View>
@@ -204,6 +225,16 @@ const styles = StyleSheet.create({
   secondaryButtonText: {
     ...TYPOGRAPHY.subtitle,
     color: COLORS.primary,
+  },
+  tertiaryButton: {
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.sm,
+    alignItems: 'center',
+  },
+  tertiaryButtonText: {
+    ...TYPOGRAPHY.body,
+    color: COLORS.textSecondary,
+    fontWeight: '600',
   },
   statusCard: {
     backgroundColor: COLORS.surface,

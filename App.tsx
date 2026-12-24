@@ -14,6 +14,7 @@ function AppBootstrap() {
     languageService,
     courseService,
     lessonService,
+    vocabularyService,
     learningProgressService,
     retry,
   } = useAppInitialization();
@@ -27,6 +28,7 @@ function AppBootstrap() {
     !languageService ||
     !courseService ||
     !lessonService ||
+    !vocabularyService ||
     !learningProgressService
   ) {
     return (
@@ -44,6 +46,7 @@ function AppBootstrap() {
       languageService={languageService}
       courseService={courseService}
       lessonService={lessonService}
+      vocabularyService={vocabularyService}
       learningProgressService={learningProgressService}
       databaseHealth={health}
     />

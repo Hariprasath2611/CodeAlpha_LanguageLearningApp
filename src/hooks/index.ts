@@ -6,5 +6,7 @@ export { resolveResumeLesson, useCourseLessons } from './useCourseLessons';
 export type { CourseLessonsState, LessonStatusMap } from './useCourseLessons';
 export { useLanguageSelection } from './useLanguageSelection';
 export type { LanguageSelectionState } from './useLanguageSelection';
+export { useUserSettings } from './useUserSettings';
+export type { UserSettingsState } from './useUserSettings';
 export { useVocabulary } from './useVocabulary';
 export type { PartOfSpeechFilter, VocabularyDiscoveryState } from './useVocabulary';

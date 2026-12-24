@@ -10,10 +10,14 @@ import type {
   Lesson,
   LessonFilterOptions,
   ProgressStatus,
+  TextScalePreference,
+  ThemePreference,
   UpdateCourseInput,
   UpdateLessonInput,
+  UpdateUserSettingsInput,
   UpdateVocabularyInput,
   UpsertLearningProgressInput,
+  UserSettings,
   Vocabulary,
   VocabularyFilterOptions,
   VocabularyProgress,
@@ -123,4 +127,17 @@ export interface LearningProgressService {
   getResumeLesson(courseId: string): Promise<Lesson | null>;
   recordProgress(input: UpsertLearningProgressInput): Promise<LearningProgress>;
   getLanguageSummary(languageId: string): Promise<LanguageProgressSummary>;
+}
+
+export interface SettingsService {
+  getSettings(): Promise<UserSettings>;
+  updateSettings(input: UpdateUserSettingsInput): Promise<UserSettings>;
+  setDailyGoal(minutes: number): Promise<UserSettings>;
+  setPreferredDifficulty(level: DifficultyLevel): Promise<UserSettings>;
+  setReminderEnabled(enabled: boolean): Promise<UserSettings>;
+  setNotificationsEnabled(enabled: boolean): Promise<UserSettings>;
+  setSoundEffectsEnabled(enabled: boolean): Promise<UserSettings>;
+  setThemePreference(theme: ThemePreference): Promise<UserSettings>;
+  setTextScalePreference(scale: TextScalePreference): Promise<UserSettings>;
+  resetPreferences(options?: { preserveSelectedLanguage?: boolean }): Promise<UserSettings>;
 }

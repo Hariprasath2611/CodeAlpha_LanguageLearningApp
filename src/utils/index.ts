@@ -1,4 +1,10 @@
 export {
+  buildProgressAccessibilityLabel,
+  getScaledFontSize,
+  getStatusBarStyleForScheme,
+  resolveColorScheme,
+} from './accessibility';
+export {
   AppError,
   ConflictError,
   DatabaseError,

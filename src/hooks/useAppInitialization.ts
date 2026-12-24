@@ -2,10 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { initializeDatabase, type DatabaseHealthReport } from '../database';
 import {
+  SqliteCourseRepository,
   SqliteLanguageRepository,
   SqliteUserSettingsRepository,
 } from '../repositories';
-import { LanguageService } from '../services';
+import {
+  DefaultCourseService,
+  LanguageService,
+  type CourseService,
+} from '../services';
 import type { AsyncStatus } from '../types';
 import { getUserFriendlyErrorMessage, logger } from '../utils';
 
@@ -14,6 +19,7 @@ export interface AppInitializationState {
   readonly error: string | null;
   readonly health: DatabaseHealthReport | null;
   readonly languageService: LanguageService | null;
+  readonly courseService: CourseService | null;
   readonly retry: () => void;
 }
 
@@ -22,6 +28,7 @@ export function useAppInitialization(): AppInitializationState {
   const [error, setError] = useState<string | null>(null);
   const [health, setHealth] = useState<DatabaseHealthReport | null>(null);
   const [languageService, setLanguageService] = useState<LanguageService | null>(null);
+  const [courseService, setCourseService] = useState<CourseService | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -35,14 +42,18 @@ export function useAppInitialization(): AppInitializationState {
         const result = await initializeDatabase();
         const languageRepo = new SqliteLanguageRepository(result.db);
         const settingsRepo = new SqliteUserSettingsRepository(result.db);
-        const service = new LanguageService(languageRepo, settingsRepo);
+        const courseRepo = new SqliteCourseRepository(result.db);
+
+        const langService = new LanguageService(languageRepo, settingsRepo);
+        const nextCourseService = new DefaultCourseService(courseRepo, languageRepo);
 
         if (!active) {
           return;
         }
 
         setHealth(result.health);
-        setLanguageService(service);
+        setLanguageService(langService);
+        setCourseService(nextCourseService);
         setStatus('success');
       } catch (err) {
         logger.error('Application initialization failed', { error: err });
@@ -65,5 +76,5 @@ export function useAppInitialization(): AppInitializationState {
     setAttempt((prev) => prev + 1);
   }, []);
 
-  return { status, error, health, languageService, retry };
+  return { status, error, health, languageService, courseService, retry };
 }

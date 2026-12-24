@@ -6,18 +6,28 @@ import { LoadingView } from '../components';
 import { COLORS } from '../constants';
 import type { DatabaseHealthReport } from '../database';
 import { useLanguageSelection } from '../hooks';
-import { HomeScreen, LanguageSelectionScreen } from '../screens';
-import type { LanguageService } from '../services';
+import {
+  CourseDetailsScreen,
+  CourseDiscoveryScreen,
+  HomeScreen,
+  LanguageSelectionScreen,
+} from '../screens';
+import type { CourseService, LanguageService } from '../services';
 import type { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 interface RootNavigatorProps {
   readonly languageService: LanguageService;
+  readonly courseService: CourseService;
   readonly databaseHealth: DatabaseHealthReport | null;
 }
 
-export function RootNavigator({ languageService, databaseHealth }: RootNavigatorProps) {
+export function RootNavigator({
+  languageService,
+  courseService,
+  databaseHealth,
+}: RootNavigatorProps) {
   const {
     languages,
     selectedLanguage,
@@ -64,8 +74,32 @@ export function RootNavigator({ languageService, databaseHealth }: RootNavigator
           {({ navigation }) => (
             <HomeScreen
               selectedLanguage={selectedLanguage}
+              courseService={courseService}
               databaseHealth={databaseHealth}
+              onExploreCourses={() => navigation.navigate('CourseDiscovery')}
               onChangeLanguage={() => navigation.navigate('LanguageSelection')}
+            />
+          )}
+        </Stack.Screen>
+        <Stack.Screen name="CourseDiscovery" options={{ title: 'Courses' }}>
+          {({ navigation }) => (
+            <CourseDiscoveryScreen
+              courseService={courseService}
+              selectedLanguage={selectedLanguage}
+              onSelectCourse={(course) =>
+                navigation.navigate('CourseDetails', { courseId: course.id })
+              }
+              onChooseLanguage={() => navigation.navigate('LanguageSelection')}
+            />
+          )}
+        </Stack.Screen>
+        <Stack.Screen name="CourseDetails" options={{ title: 'Course Details' }}>
+          {({ route, navigation }) => (
+            <CourseDetailsScreen
+              courseId={route.params.courseId}
+              courseService={courseService}
+              selectedLanguage={selectedLanguage}
+              onBack={() => navigation.goBack()}
             />
           )}
         </Stack.Screen>

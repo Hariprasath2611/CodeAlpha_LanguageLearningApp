@@ -7,4 +7,5 @@ export type RootStackParamList = {
   LessonDetails: { courseId: string; lessonId: string; courseTitle?: string };
   VocabularyList: { lessonId?: string; title?: string } | undefined;
   FlashcardPractice: { lessonId?: string; title?: string } | undefined;
+  Settings: undefined;
 };

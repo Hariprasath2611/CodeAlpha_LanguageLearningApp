@@ -14,11 +14,13 @@ import {
   DefaultCourseService,
   DefaultLearningProgressService,
   DefaultLessonService,
+  DefaultSettingsService,
   DefaultVocabularyService,
   LanguageService,
   type CourseService,
   type LearningProgressService,
   type LessonService,
+  type SettingsService,
   type VocabularyService,
 } from '../services';
 import type { AsyncStatus } from '../types';
@@ -33,6 +35,7 @@ export interface AppInitializationState {
   readonly lessonService: LessonService | null;
   readonly vocabularyService: VocabularyService | null;
   readonly learningProgressService: LearningProgressService | null;
+  readonly settingsService: SettingsService | null;
   readonly retry: () => void;
 }
 
@@ -46,6 +49,7 @@ export function useAppInitialization(): AppInitializationState {
   const [vocabularyService, setVocabularyService] = useState<VocabularyService | null>(null);
   const [learningProgressService, setLearningProgressService] =
     useState<LearningProgressService | null>(null);
+  const [settingsService, setSettingsService] = useState<SettingsService | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -75,6 +79,7 @@ export function useAppInitialization(): AppInitializationState {
           vocabularyProgressRepo,
         );
         const nextProgressService = new DefaultLearningProgressService(progressRepo, lessonRepo);
+        const nextSettingsService = new DefaultSettingsService(settingsRepo);
 
         if (!active) {
           return;
@@ -86,6 +91,7 @@ export function useAppInitialization(): AppInitializationState {
         setLessonService(nextLessonService);
         setVocabularyService(nextVocabularyService);
         setLearningProgressService(nextProgressService);
+        setSettingsService(nextSettingsService);
         setStatus('success');
       } catch (err) {
         logger.error('Application initialization failed', { error: err });
@@ -117,6 +123,7 @@ export function useAppInitialization(): AppInitializationState {
     lessonService,
     vocabularyService,
     learningProgressService,
+    settingsService,
     retry,
   };
 }

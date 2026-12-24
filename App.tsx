@@ -2,9 +2,21 @@ import React from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { ErrorBoundary, ErrorStateView, LoadingView } from './src/components';
+import {
+  ErrorBoundary,
+  ErrorStateView,
+  LoadingView,
+  PreferencesProvider,
+  usePreferences,
+} from './src/components';
 import { useAppInitialization } from './src/hooks';
 import { RootNavigator } from './src/navigation';
+import { getStatusBarStyleForScheme } from './src/utils';
+
+function ThemedStatusBar() {
+  const { resolvedScheme } = usePreferences();
+  return <StatusBar style={getStatusBarStyleForScheme(resolvedScheme)} />;
+}
 
 function AppBootstrap() {
   const {
@@ -16,6 +28,7 @@ function AppBootstrap() {
     lessonService,
     vocabularyService,
     learningProgressService,
+    settingsService,
     retry,
   } = useAppInitialization();
 
@@ -29,7 +42,8 @@ function AppBootstrap() {
     !courseService ||
     !lessonService ||
     !vocabularyService ||
-    !learningProgressService
+    !learningProgressService ||
+    !settingsService
   ) {
     return (
       <ErrorStateView
@@ -42,14 +56,17 @@ function AppBootstrap() {
   }
 
   return (
-    <RootNavigator
-      languageService={languageService}
-      courseService={courseService}
-      lessonService={lessonService}
-      vocabularyService={vocabularyService}
-      learningProgressService={learningProgressService}
-      databaseHealth={health}
-    />
+    <PreferencesProvider settingsService={settingsService}>
+      <RootNavigator
+        languageService={languageService}
+        courseService={courseService}
+        lessonService={lessonService}
+        vocabularyService={vocabularyService}
+        learningProgressService={learningProgressService}
+        databaseHealth={health}
+      />
+      <ThemedStatusBar />
+    </PreferencesProvider>
   );
 }
 
@@ -58,7 +75,6 @@ export default function App() {
     <SafeAreaProvider>
       <ErrorBoundary>
         <AppBootstrap />
-        <StatusBar style="dark" />
       </ErrorBoundary>
     </SafeAreaProvider>
   );

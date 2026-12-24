@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import { Pressable, Text } from 'react-native';
+import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
-import { LoadingView } from '../components';
-import { COLORS } from '../constants';
-import type { DatabaseHealthReport } from '../database';
+import { LoadingView, usePreferences } from '../components';
 import { useLanguageSelection } from '../hooks';
 import type { Lesson, ProgressStatus } from '../models';
 import {
@@ -15,6 +14,7 @@ import {
   LanguageSelectionScreen,
   LessonDetailsScreen,
   LessonListScreen,
+  SettingsScreen,
   VocabularyListScreen,
 } from '../screens';
 import type {
@@ -24,7 +24,7 @@ import type {
   LessonService,
   VocabularyService,
 } from '../services';
-import { logger } from '../utils';
+import { getUserFriendlyErrorMessage, logger } from '../utils';
 import type { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -35,7 +35,7 @@ interface RootNavigatorProps {
   readonly lessonService: LessonService;
   readonly vocabularyService: VocabularyService;
   readonly learningProgressService: LearningProgressService;
-  readonly databaseHealth: DatabaseHealthReport | null;
+  readonly databaseHealth: import('../database').DatabaseHealthReport | null;
 }
 
 interface LessonListRouteContainerProps {
@@ -65,6 +65,9 @@ function LessonListRouteContainer({
 
   const loadStatusMap = useCallback(async () => {
     void focusVersion;
+    if (!courseId.trim()) {
+      return {};
+    }
     return learningProgressService.getCourseLessonStatusMap(courseId);
   }, [courseId, learningProgressService, focusVersion]);
 
@@ -108,8 +111,13 @@ function LessonDetailsRouteContainer({
   const [languageId, setLanguageId] = useState<string | null>(null);
   const [vocabularyCount, setVocabularyCount] = useState<number>(0);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [progressError, setProgressError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!courseId.trim() || !lessonId.trim()) {
+      return;
+    }
+
     let active = true;
 
     async function syncLessonStart(): Promise<void> {
@@ -140,9 +148,13 @@ function LessonDetailsRouteContainer({
         );
         if (active) {
           setStatus(updated.status);
+          setProgressError(null);
         }
       } catch (err) {
         logger.warn('Unable to record lesson start progress', { courseId, lessonId, error: err });
+        if (active) {
+          setProgressError(getUserFriendlyErrorMessage(err));
+        }
       }
     }
 
@@ -155,10 +167,11 @@ function LessonDetailsRouteContainer({
 
   const handleMarkCompleted = useCallback(
     async (lesson: Lesson) => {
-      if (!languageId) {
+      if (!languageId || isUpdating) {
         return;
       }
       setIsUpdating(true);
+      setProgressError(null);
       try {
         const updated = await learningProgressService.markLessonCompleted(
           languageId,
@@ -172,11 +185,12 @@ function LessonDetailsRouteContainer({
           lessonId: lesson.id,
           error: err,
         });
+        setProgressError(getUserFriendlyErrorMessage(err));
       } finally {
         setIsUpdating(false);
       }
     },
-    [languageId, learningProgressService],
+    [isUpdating, languageId, learningProgressService],
   );
 
   return (
@@ -186,6 +200,7 @@ function LessonDetailsRouteContainer({
       lessonService={lessonService}
       completionStatus={status}
       isUpdatingProgress={isUpdating}
+      progressError={progressError}
       vocabularyCount={vocabularyCount}
       onMarkCompleted={handleMarkCompleted}
       onPracticeVocabulary={onPracticeVocabulary}
@@ -203,6 +218,7 @@ export function RootNavigator({
   learningProgressService,
   databaseHealth,
 }: RootNavigatorProps) {
+  const { colors, resolvedScheme, reduceMotionEnabled } = usePreferences();
   const {
     languages,
     selectedLanguage,
@@ -219,15 +235,30 @@ export function RootNavigator({
     return <LoadingView message="Restoring your learning preferences..." />;
   }
 
+  const baseTheme = resolvedScheme === 'dark' ? DarkTheme : DefaultTheme;
+  const navigationTheme = {
+    ...baseTheme,
+    colors: {
+      ...baseTheme.colors,
+      primary: colors.primary,
+      background: colors.background,
+      card: colors.surface,
+      text: colors.textPrimary,
+      border: colors.border,
+      notification: colors.accent,
+    },
+  };
+
   return (
-    <NavigationContainer>
+    <NavigationContainer theme={navigationTheme}>
       <Stack.Navigator
         initialRouteName={selectedLanguage ? 'Home' : 'LanguageSelection'}
         screenOptions={{
-          headerStyle: { backgroundColor: COLORS.surface },
-          headerTintColor: COLORS.textPrimary,
+          headerStyle: { backgroundColor: colors.surface },
+          headerTintColor: colors.textPrimary,
           headerTitleStyle: { fontWeight: '600' },
-          contentStyle: { backgroundColor: COLORS.background },
+          contentStyle: { backgroundColor: colors.background },
+          animation: reduceMotionEnabled ? 'none' : 'default',
         }}
       >
         <Stack.Screen name="LanguageSelection" options={{ title: 'Select Language' }}>
@@ -245,16 +276,36 @@ export function RootNavigator({
             />
           )}
         </Stack.Screen>
-        <Stack.Screen name="Home" options={{ title: 'Language Learning' }}>
+        <Stack.Screen
+          name="Home"
+          options={({ navigation }) => ({
+            title: 'Language Learning',
+            headerRight: () => (
+              <Pressable
+                onPress={() => navigation.navigate('Settings')}
+                accessibilityRole="button"
+                accessibilityLabel="Open settings"
+                accessibilityHint="Opens learning, appearance, and accessibility preferences"
+                style={{ paddingHorizontal: 10, paddingVertical: 8, minHeight: 44, justifyContent: 'center' }}
+              >
+                <Text style={{ color: colors.primary, fontWeight: '600', fontSize: 15 }}>
+                  Settings
+                </Text>
+              </Pressable>
+            ),
+          })}
+        >
           {({ navigation }) => (
             <HomeScreen
               selectedLanguage={selectedLanguage}
               courseService={courseService}
               vocabularyService={vocabularyService}
               databaseHealth={databaseHealth}
+              addFocusListener={(callback) => navigation.addListener('focus', callback)}
               onExploreCourses={() => navigation.navigate('CourseDiscovery')}
               onBrowseVocabulary={() => navigation.navigate('VocabularyList')}
               onChangeLanguage={() => navigation.navigate('LanguageSelection')}
+              onOpenSettings={() => navigation.navigate('Settings')}
             />
           )}
         </Stack.Screen>
@@ -357,6 +408,14 @@ export function RootNavigator({
               lessonId={route.params?.lessonId}
               title={route.params?.title}
               onBack={() => navigation.goBack()}
+            />
+          )}
+        </Stack.Screen>
+        <Stack.Screen name="Settings" options={{ title: 'Settings' }}>
+          {({ navigation }) => (
+            <SettingsScreen
+              selectedLanguage={selectedLanguage}
+              onChangeLanguage={() => navigation.navigate('LanguageSelection')}
             />
           )}
         </Stack.Screen>

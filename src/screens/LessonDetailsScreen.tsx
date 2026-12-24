@@ -18,6 +18,7 @@ interface LessonDetailsScreenProps {
   readonly lessonService: LessonService;
   readonly completionStatus?: ProgressStatus;
   readonly isUpdatingProgress?: boolean;
+  readonly progressError?: string | null;
   readonly vocabularyCount?: number;
   readonly onMarkCompleted?: (lesson: Lesson) => Promise<void>;
   readonly onPracticeVocabulary?: (lesson: Lesson) => void;
@@ -35,6 +36,7 @@ export function LessonDetailsScreen({
   lessonService,
   completionStatus = 'not_started',
   isUpdatingProgress = false,
+  progressError = null,
   vocabularyCount = 0,
   onMarkCompleted,
   onPracticeVocabulary,
@@ -178,6 +180,12 @@ export function LessonDetailsScreen({
             Practice Lesson Vocabulary ({vocabularyCount})
           </Text>
         </Pressable>
+      ) : null}
+
+      {progressError ? (
+        <View style={styles.progressErrorBanner} accessibilityRole="alert">
+          <Text style={styles.progressErrorText}>{progressError}</Text>
+        </View>
       ) : null}
 
       {onMarkCompleted ? (
@@ -361,6 +369,17 @@ const styles = StyleSheet.create({
   vocabButtonText: {
     ...TYPOGRAPHY.subtitle,
     color: COLORS.primary,
+  },
+  progressErrorBanner: {
+    backgroundColor: COLORS.errorLight,
+    borderRadius: RADII.md,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+  },
+  progressErrorText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.error,
+    fontWeight: '600',
   },
   completeButtonDone: {
     backgroundColor: COLORS.successLight,

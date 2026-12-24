@@ -3,6 +3,7 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import {
   CourseCard,
+  CourseFilterBar,
   EmptyStateView,
   ErrorStateView,
   LoadingView,
@@ -30,6 +31,12 @@ export function CourseDiscoveryScreen({
     isLoading,
     hasLoaded,
     error,
+    searchQuery,
+    selectedLevel,
+    hasActiveFilters,
+    setSearchQuery,
+    setSelectedLevel,
+    clearFilters,
     refresh,
   } = useCourseDiscovery(courseService, selectedLanguage?.id ?? null);
 
@@ -48,7 +55,7 @@ export function CourseDiscoveryScreen({
     return <LoadingView message={`Loading ${selectedLanguage.name} courses...`} />;
   }
 
-  if (error && courses.length === 0) {
+  if (error && courses.length === 0 && !hasActiveFilters) {
     return (
       <ErrorStateView
         title="Unable to Load Courses"
@@ -73,6 +80,16 @@ export function CourseDiscoveryScreen({
         </Text>
       </View>
 
+      <CourseFilterBar
+        searchQuery={searchQuery}
+        selectedLevel={selectedLevel}
+        resultCount={courses.length}
+        hasActiveFilters={hasActiveFilters}
+        onSearchChange={setSearchQuery}
+        onLevelChange={setSelectedLevel}
+        onClearFilters={clearFilters}
+      />
+
       {error ? (
         <View style={styles.errorBanner} accessibilityRole="alert">
           <Text style={styles.errorText}>{error}</Text>
@@ -80,19 +97,29 @@ export function CourseDiscoveryScreen({
       ) : null}
 
       {courses.length === 0 ? (
-        <EmptyStateView
-          title={`No ${selectedLanguage.name} Courses Yet`}
-          description="Courses for this language will appear here once added."
-          actionLabel="Refresh"
-          onAction={() => {
-            void refresh();
-          }}
-        />
+        hasActiveFilters ? (
+          <EmptyStateView
+            title="No Matching Courses"
+            description="Try a different search term or difficulty filter to see available courses."
+            actionLabel="Clear Filters"
+            onAction={clearFilters}
+          />
+        ) : (
+          <EmptyStateView
+            title={`No ${selectedLanguage.name} Courses Yet`}
+            description="Courses for this language will appear here once added."
+            actionLabel="Refresh"
+            onAction={() => {
+              void refresh();
+            }}
+          />
+        )
       ) : (
         <FlatList
           data={courses}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
           refreshing={isLoading}
           onRefresh={() => {
             void refresh();

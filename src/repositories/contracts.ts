@@ -85,6 +85,7 @@ export interface VocabularyRepository {
 export interface LearningProgressRepository {
   getByLanguageId(languageId: string): Promise<LearningProgress[]>;
   getByCourseId(courseId: string): Promise<LearningProgress[]>;
+  getByLesson(courseId: string, lessonId: string): Promise<LearningProgress | null>;
   upsert(input: UpsertLearningProgressInput): Promise<LearningProgress>;
   getLanguageSummary(languageId: string): Promise<LanguageProgressSummary>;
 }

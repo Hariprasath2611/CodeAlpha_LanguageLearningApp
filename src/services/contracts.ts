@@ -9,6 +9,7 @@ import type {
   LearningProgress,
   Lesson,
   LessonFilterOptions,
+  ProgressStatus,
   UpdateCourseInput,
   UpdateLessonInput,
   UpsertLearningProgressInput,
@@ -65,6 +66,21 @@ export interface VocabularyService {
 export interface LearningProgressService {
   getLanguageProgress(languageId: string): Promise<LearningProgress[]>;
   getCourseProgress(courseId: string): Promise<LearningProgress[]>;
+  getLessonProgress(courseId: string, lessonId: string): Promise<LearningProgress | null>;
+  getCourseLessonStatusMap(courseId: string): Promise<Record<string, ProgressStatus>>;
+  markLessonInProgress(
+    languageId: string,
+    courseId: string,
+    lessonId: string,
+  ): Promise<LearningProgress>;
+  markLessonCompleted(
+    languageId: string,
+    courseId: string,
+    lessonId: string,
+    timeSpentSeconds?: number,
+  ): Promise<LearningProgress>;
+  getLastCompletedLesson(courseId: string): Promise<Lesson | null>;
+  getResumeLesson(courseId: string): Promise<Lesson | null>;
   recordProgress(input: UpsertLearningProgressInput): Promise<LearningProgress>;
   getLanguageSummary(languageId: string): Promise<LanguageProgressSummary>;
 }

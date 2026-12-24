@@ -21,5 +21,6 @@ export type {
 } from './contracts';
 export { SqliteCourseRepository } from './courseRepository';
 export { SqliteLanguageRepository } from './languageRepository';
+export { SqliteLearningProgressRepository } from './learningProgressRepository';
 export { SqliteLessonRepository } from './lessonRepository';
 export { SqliteUserSettingsRepository } from './userSettingsRepository';

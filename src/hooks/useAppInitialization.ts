@@ -4,14 +4,17 @@ import { initializeDatabase, type DatabaseHealthReport } from '../database';
 import {
   SqliteCourseRepository,
   SqliteLanguageRepository,
+  SqliteLearningProgressRepository,
   SqliteLessonRepository,
   SqliteUserSettingsRepository,
 } from '../repositories';
 import {
   DefaultCourseService,
+  DefaultLearningProgressService,
   DefaultLessonService,
   LanguageService,
   type CourseService,
+  type LearningProgressService,
   type LessonService,
 } from '../services';
 import type { AsyncStatus } from '../types';
@@ -24,6 +27,7 @@ export interface AppInitializationState {
   readonly languageService: LanguageService | null;
   readonly courseService: CourseService | null;
   readonly lessonService: LessonService | null;
+  readonly learningProgressService: LearningProgressService | null;
   readonly retry: () => void;
 }
 
@@ -34,6 +38,8 @@ export function useAppInitialization(): AppInitializationState {
   const [languageService, setLanguageService] = useState<LanguageService | null>(null);
   const [courseService, setCourseService] = useState<CourseService | null>(null);
   const [lessonService, setLessonService] = useState<LessonService | null>(null);
+  const [learningProgressService, setLearningProgressService] =
+    useState<LearningProgressService | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -49,10 +55,12 @@ export function useAppInitialization(): AppInitializationState {
         const settingsRepo = new SqliteUserSettingsRepository(result.db);
         const courseRepo = new SqliteCourseRepository(result.db);
         const lessonRepo = new SqliteLessonRepository(result.db);
+        const progressRepo = new SqliteLearningProgressRepository(result.db);
 
         const langService = new LanguageService(languageRepo, settingsRepo);
         const nextCourseService = new DefaultCourseService(courseRepo, languageRepo);
         const nextLessonService = new DefaultLessonService(lessonRepo, courseRepo);
+        const nextProgressService = new DefaultLearningProgressService(progressRepo, lessonRepo);
 
         if (!active) {
           return;
@@ -62,6 +70,7 @@ export function useAppInitialization(): AppInitializationState {
         setLanguageService(langService);
         setCourseService(nextCourseService);
         setLessonService(nextLessonService);
+        setLearningProgressService(nextProgressService);
         setStatus('success');
       } catch (err) {
         logger.error('Application initialization failed', { error: err });
@@ -91,6 +100,7 @@ export function useAppInitialization(): AppInitializationState {
     languageService,
     courseService,
     lessonService,
+    learningProgressService,
     retry,
   };
 }

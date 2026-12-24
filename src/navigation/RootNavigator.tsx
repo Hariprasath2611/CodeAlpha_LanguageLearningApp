@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
@@ -6,6 +6,7 @@ import { LoadingView } from '../components';
 import { COLORS } from '../constants';
 import type { DatabaseHealthReport } from '../database';
 import { useLanguageSelection } from '../hooks';
+import type { Lesson, ProgressStatus } from '../models';
 import {
   CourseDetailsScreen,
   CourseDiscoveryScreen,
@@ -14,7 +15,13 @@ import {
   LessonDetailsScreen,
   LessonListScreen,
 } from '../screens';
-import type { CourseService, LanguageService, LessonService } from '../services';
+import type {
+  CourseService,
+  LanguageService,
+  LearningProgressService,
+  LessonService,
+} from '../services';
+import { logger } from '../utils';
 import type { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -23,13 +30,157 @@ interface RootNavigatorProps {
   readonly languageService: LanguageService;
   readonly courseService: CourseService;
   readonly lessonService: LessonService;
+  readonly learningProgressService: LearningProgressService;
   readonly databaseHealth: DatabaseHealthReport | null;
+}
+
+interface LessonListRouteContainerProps {
+  readonly courseId: string;
+  readonly courseTitle?: string;
+  readonly lessonService: LessonService;
+  readonly learningProgressService: LearningProgressService;
+  readonly addFocusListener: (callback: () => void) => () => void;
+  readonly onSelectLesson: (lesson: Lesson) => void;
+}
+
+function LessonListRouteContainer({
+  courseId,
+  courseTitle,
+  lessonService,
+  learningProgressService,
+  addFocusListener,
+  onSelectLesson,
+}: LessonListRouteContainerProps) {
+  const [focusVersion, setFocusVersion] = useState(0);
+
+  useEffect(() => {
+    return addFocusListener(() => {
+      setFocusVersion((prev) => prev + 1);
+    });
+  }, [addFocusListener]);
+
+  const loadStatusMap = useCallback(async () => {
+    void focusVersion;
+    return learningProgressService.getCourseLessonStatusMap(courseId);
+  }, [courseId, learningProgressService, focusVersion]);
+
+  return (
+    <LessonListScreen
+      courseId={courseId}
+      courseTitle={courseTitle}
+      lessonService={lessonService}
+      loadStatusMap={loadStatusMap}
+      onSelectLesson={onSelectLesson}
+    />
+  );
+}
+
+interface LessonDetailsRouteContainerProps {
+  readonly courseId: string;
+  readonly lessonId: string;
+  readonly courseTitle?: string;
+  readonly courseService: CourseService;
+  readonly lessonService: LessonService;
+  readonly learningProgressService: LearningProgressService;
+  readonly onNavigateToLesson: (lesson: Lesson) => void;
+  readonly onBack: () => void;
+}
+
+function LessonDetailsRouteContainer({
+  courseId,
+  lessonId,
+  courseTitle,
+  courseService,
+  lessonService,
+  learningProgressService,
+  onNavigateToLesson,
+  onBack,
+}: LessonDetailsRouteContainerProps) {
+  const [status, setStatus] = useState<ProgressStatus>('not_started');
+  const [languageId, setLanguageId] = useState<string | null>(null);
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function syncLessonStart(): Promise<void> {
+      try {
+        const course = await courseService.getCourseById(courseId);
+        if (!active || !course) {
+          return;
+        }
+        setLanguageId(course.languageId);
+
+        const lessonExists = await lessonService.lessonExists(lessonId);
+        if (!active || !lessonExists) {
+          return;
+        }
+
+        const updated = await learningProgressService.markLessonInProgress(
+          course.languageId,
+          courseId,
+          lessonId,
+        );
+        if (active) {
+          setStatus(updated.status);
+        }
+      } catch (err) {
+        logger.warn('Unable to record lesson start progress', { courseId, lessonId, error: err });
+      }
+    }
+
+    void syncLessonStart();
+
+    return () => {
+      active = false;
+    };
+  }, [courseId, courseService, learningProgressService, lessonId, lessonService]);
+
+  const handleMarkCompleted = useCallback(
+    async (lesson: Lesson) => {
+      if (!languageId) {
+        return;
+      }
+      setIsUpdating(true);
+      try {
+        const updated = await learningProgressService.markLessonCompleted(
+          languageId,
+          lesson.courseId,
+          lesson.id,
+        );
+        setStatus(updated.status);
+      } catch (err) {
+        logger.error('Failed to mark lesson completed', {
+          courseId: lesson.courseId,
+          lessonId: lesson.id,
+          error: err,
+        });
+      } finally {
+        setIsUpdating(false);
+      }
+    },
+    [languageId, learningProgressService],
+  );
+
+  return (
+    <LessonDetailsScreen
+      lessonId={lessonId}
+      courseTitle={courseTitle}
+      lessonService={lessonService}
+      completionStatus={status}
+      isUpdatingProgress={isUpdating}
+      onMarkCompleted={handleMarkCompleted}
+      onNavigateToLesson={onNavigateToLesson}
+      onBack={onBack}
+    />
+  );
 }
 
 export function RootNavigator({
   languageService,
   courseService,
   lessonService,
+  learningProgressService,
   databaseHealth,
 }: RootNavigatorProps) {
   const {
@@ -116,10 +267,12 @@ export function RootNavigator({
         </Stack.Screen>
         <Stack.Screen name="LessonList" options={{ title: 'Lessons' }}>
           {({ route, navigation }) => (
-            <LessonListScreen
+            <LessonListRouteContainer
               courseId={route.params.courseId}
               courseTitle={route.params.courseTitle}
               lessonService={lessonService}
+              learningProgressService={learningProgressService}
+              addFocusListener={(callback) => navigation.addListener('focus', callback)}
               onSelectLesson={(lesson) =>
                 navigation.navigate('LessonDetails', {
                   courseId: lesson.courseId,
@@ -132,10 +285,13 @@ export function RootNavigator({
         </Stack.Screen>
         <Stack.Screen name="LessonDetails" options={{ title: 'Lesson' }}>
           {({ route, navigation }) => (
-            <LessonDetailsScreen
+            <LessonDetailsRouteContainer
+              courseId={route.params.courseId}
               lessonId={route.params.lessonId}
               courseTitle={route.params.courseTitle}
+              courseService={courseService}
               lessonService={lessonService}
+              learningProgressService={learningProgressService}
               onNavigateToLesson={(target) =>
                 navigation.replace('LessonDetails', {
                   courseId: target.courseId,

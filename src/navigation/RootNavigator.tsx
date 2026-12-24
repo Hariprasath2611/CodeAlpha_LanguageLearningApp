@@ -11,8 +11,10 @@ import {
   CourseDiscoveryScreen,
   HomeScreen,
   LanguageSelectionScreen,
+  LessonDetailsScreen,
+  LessonListScreen,
 } from '../screens';
-import type { CourseService, LanguageService } from '../services';
+import type { CourseService, LanguageService, LessonService } from '../services';
 import type { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -20,12 +22,14 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 interface RootNavigatorProps {
   readonly languageService: LanguageService;
   readonly courseService: CourseService;
+  readonly lessonService: LessonService;
   readonly databaseHealth: DatabaseHealthReport | null;
 }
 
 export function RootNavigator({
   languageService,
   courseService,
+  lessonService,
   databaseHealth,
 }: RootNavigatorProps) {
   const {
@@ -98,7 +102,47 @@ export function RootNavigator({
             <CourseDetailsScreen
               courseId={route.params.courseId}
               courseService={courseService}
+              lessonService={lessonService}
               selectedLanguage={selectedLanguage}
+              onViewLessons={(course) =>
+                navigation.navigate('LessonList', {
+                  courseId: course.id,
+                  courseTitle: course.title,
+                })
+              }
+              onBack={() => navigation.goBack()}
+            />
+          )}
+        </Stack.Screen>
+        <Stack.Screen name="LessonList" options={{ title: 'Lessons' }}>
+          {({ route, navigation }) => (
+            <LessonListScreen
+              courseId={route.params.courseId}
+              courseTitle={route.params.courseTitle}
+              lessonService={lessonService}
+              onSelectLesson={(lesson) =>
+                navigation.navigate('LessonDetails', {
+                  courseId: lesson.courseId,
+                  lessonId: lesson.id,
+                  courseTitle: route.params.courseTitle,
+                })
+              }
+            />
+          )}
+        </Stack.Screen>
+        <Stack.Screen name="LessonDetails" options={{ title: 'Lesson' }}>
+          {({ route, navigation }) => (
+            <LessonDetailsScreen
+              lessonId={route.params.lessonId}
+              courseTitle={route.params.courseTitle}
+              lessonService={lessonService}
+              onNavigateToLesson={(target) =>
+                navigation.replace('LessonDetails', {
+                  courseId: target.courseId,
+                  lessonId: target.id,
+                  courseTitle: route.params.courseTitle,
+                })
+              }
               onBack={() => navigation.goBack()}
             />
           )}

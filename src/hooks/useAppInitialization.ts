@@ -4,12 +4,15 @@ import { initializeDatabase, type DatabaseHealthReport } from '../database';
 import {
   SqliteCourseRepository,
   SqliteLanguageRepository,
+  SqliteLessonRepository,
   SqliteUserSettingsRepository,
 } from '../repositories';
 import {
   DefaultCourseService,
+  DefaultLessonService,
   LanguageService,
   type CourseService,
+  type LessonService,
 } from '../services';
 import type { AsyncStatus } from '../types';
 import { getUserFriendlyErrorMessage, logger } from '../utils';
@@ -20,6 +23,7 @@ export interface AppInitializationState {
   readonly health: DatabaseHealthReport | null;
   readonly languageService: LanguageService | null;
   readonly courseService: CourseService | null;
+  readonly lessonService: LessonService | null;
   readonly retry: () => void;
 }
 
@@ -29,6 +33,7 @@ export function useAppInitialization(): AppInitializationState {
   const [health, setHealth] = useState<DatabaseHealthReport | null>(null);
   const [languageService, setLanguageService] = useState<LanguageService | null>(null);
   const [courseService, setCourseService] = useState<CourseService | null>(null);
+  const [lessonService, setLessonService] = useState<LessonService | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -43,9 +48,11 @@ export function useAppInitialization(): AppInitializationState {
         const languageRepo = new SqliteLanguageRepository(result.db);
         const settingsRepo = new SqliteUserSettingsRepository(result.db);
         const courseRepo = new SqliteCourseRepository(result.db);
+        const lessonRepo = new SqliteLessonRepository(result.db);
 
         const langService = new LanguageService(languageRepo, settingsRepo);
         const nextCourseService = new DefaultCourseService(courseRepo, languageRepo);
+        const nextLessonService = new DefaultLessonService(lessonRepo, courseRepo);
 
         if (!active) {
           return;
@@ -54,6 +61,7 @@ export function useAppInitialization(): AppInitializationState {
         setHealth(result.health);
         setLanguageService(langService);
         setCourseService(nextCourseService);
+        setLessonService(nextLessonService);
         setStatus('success');
       } catch (err) {
         logger.error('Application initialization failed', { error: err });
@@ -76,5 +84,13 @@ export function useAppInitialization(): AppInitializationState {
     setAttempt((prev) => prev + 1);
   }, []);
 
-  return { status, error, health, languageService, courseService, retry };
+  return {
+    status,
+    error,
+    health,
+    languageService,
+    courseService,
+    lessonService,
+    retry,
+  };
 }

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
   EmptyStateView,
@@ -9,13 +9,15 @@ import {
 } from '../components';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../constants';
 import type { Course, Language } from '../models';
-import type { CourseService } from '../services';
+import type { CourseService, LessonService } from '../services';
 import { getUserFriendlyErrorMessage } from '../utils';
 
 interface CourseDetailsScreenProps {
   readonly courseId: string;
   readonly courseService: CourseService;
+  readonly lessonService: LessonService;
   readonly selectedLanguage: Language | null;
+  readonly onViewLessons: (course: Course) => void;
   readonly onBack: () => void;
 }
 
@@ -26,10 +28,13 @@ function capitalizeLevel(level: string): string {
 export function CourseDetailsScreen({
   courseId,
   courseService,
+  lessonService,
   selectedLanguage,
+  onViewLessons,
   onBack,
 }: CourseDetailsScreenProps) {
   const [course, setCourse] = useState<Course | null>(null);
+  const [lessonCount, setLessonCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,25 +43,32 @@ export function CourseDetailsScreen({
     setError(null);
 
     try {
-      const result = await courseService.getCourseById(courseId);
-      setCourse(result);
+      const [fetchedCourse, count] = await Promise.all([
+        courseService.getCourseById(courseId),
+        lessonService.getLessonCount(courseId),
+      ]);
+      setCourse(fetchedCourse);
+      setLessonCount(count);
     } catch (err) {
       setError(getUserFriendlyErrorMessage(err));
     } finally {
       setIsLoading(false);
     }
-  }, [courseId, courseService]);
+  }, [courseId, courseService, lessonService]);
 
   useEffect(() => {
     let active = true;
 
-    courseService
-      .getCourseById(courseId)
-      .then((result) => {
+    Promise.all([
+      courseService.getCourseById(courseId),
+      lessonService.getLessonCount(courseId),
+    ])
+      .then(([fetchedCourse, count]) => {
         if (!active) {
           return;
         }
-        setCourse(result);
+        setCourse(fetchedCourse);
+        setLessonCount(count);
         setError(null);
       })
       .catch((err: unknown) => {
@@ -75,7 +87,7 @@ export function CourseDetailsScreen({
     return () => {
       active = false;
     };
-  }, [courseId, courseService]);
+  }, [courseId, courseService, lessonService]);
 
   if (isLoading) {
     return <LoadingView message="Loading course details..." />;
@@ -130,6 +142,10 @@ export function CourseDetailsScreen({
           </Text>
         </View>
         <View style={styles.row}>
+          <Text style={styles.label}>Lessons</Text>
+          <Text style={styles.value}>{lessonCount}</Text>
+        </View>
+        <View style={styles.row}>
           <Text style={styles.label}>Status</Text>
           <Text style={styles.value}>{course.isActive ? 'Active' : 'Inactive'}</Text>
         </View>
@@ -137,18 +153,24 @@ export function CourseDetailsScreen({
           <Text style={styles.label}>Display Order</Text>
           <Text style={styles.value}>#{course.sortOrder}</Text>
         </View>
-        <View style={styles.row}>
-          <Text style={styles.label}>Course ID</Text>
-          <Text style={styles.monoValue}>{course.id}</Text>
-        </View>
       </View>
 
       <View style={styles.infoCard}>
         <Text style={styles.sectionTitle}>Lessons</Text>
         <Text style={styles.placeholder}>
-          Structured lessons, vocabulary practice, and quizzes for this course will be
-          connected in upcoming milestones.
+          {lessonCount > 0
+            ? `This course includes ${lessonCount} structured ${lessonCount === 1 ? 'lesson' : 'lessons'} ready to study.`
+            : 'No lessons have been published for this course yet.'}
         </Text>
+        <Pressable
+          style={styles.primaryButton}
+          onPress={() => onViewLessons(course)}
+          accessibilityRole="button"
+        >
+          <Text style={styles.primaryButtonText}>
+            {lessonCount > 0 ? 'View Lessons' : 'Open Lesson List'}
+          </Text>
+        </Pressable>
       </View>
     </ScrollView>
   );
@@ -213,13 +235,19 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.textPrimary,
   },
-  monoValue: {
-    ...TYPOGRAPHY.caption,
-    color: COLORS.textMuted,
-    fontWeight: '600',
-  },
   placeholder: {
     ...TYPOGRAPHY.body,
     color: COLORS.textSecondary,
+    marginBottom: SPACING.md,
+  },
+  primaryButton: {
+    backgroundColor: COLORS.primary,
+    paddingVertical: SPACING.md,
+    borderRadius: RADII.md,
+    alignItems: 'center',
+  },
+  primaryButtonText: {
+    ...TYPOGRAPHY.subtitle,
+    color: COLORS.textOnPrimary,
   },
 });

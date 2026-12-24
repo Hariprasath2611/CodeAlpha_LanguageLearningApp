@@ -7,14 +7,14 @@ import { useAppInitialization } from './src/hooks';
 import { RootNavigator } from './src/navigation';
 
 function AppBootstrap() {
-  const { status, error, health, languageService, courseService, retry } =
+  const { status, error, health, languageService, courseService, lessonService, retry } =
     useAppInitialization();
 
   if (status === 'loading') {
     return <LoadingView message="Preparing local database..." />;
   }
 
-  if (status === 'error' || !languageService || !courseService) {
+  if (status === 'error' || !languageService || !courseService || !lessonService) {
     return (
       <ErrorStateView
         title="Initialization Failed"
@@ -29,6 +29,7 @@ function AppBootstrap() {
     <RootNavigator
       languageService={languageService}
       courseService={courseService}
+      lessonService={lessonService}
       databaseHealth={health}
     />
   );
